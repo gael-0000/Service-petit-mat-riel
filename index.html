@@ -102,6 +102,7 @@
       margin-top: 2px;
       font-size: 0.72rem;
       opacity: 0.92;
+      flex-wrap: wrap;
     }
     .mode-pill {
       display: inline-block;
@@ -113,6 +114,15 @@
       letter-spacing: 0.04em;
       background: var(--gold);
       color: var(--accent);
+    }
+    .sync-pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
     }
 
     .container {
@@ -373,12 +383,15 @@
     <div style="min-width:0;">
       <h1>Nouvion-sur-Meuse</h1>
       <div class="header-sub">
-        <span>Petit Matériel</span>
         <span class="mode-pill" id="modePill">Terrain</span>
+        <span class="sync-pill" id="syncPill">Local</span>
       </div>
     </div>
   </div>
-  <button class="btn btn-sm" id="modeToggleBtn" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);flex-shrink:0;">🔒 Admin</button>
+  <div style="display:flex;gap:6px;flex-shrink:0;">
+    <button class="btn btn-sm" onclick="syncFromCloud(true)" style="background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.24);" title="Actualiser">↻</button>
+    <button class="btn btn-sm" id="modeToggleBtn" style="background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.28);">🔒 Admin</button>
+  </div>
 </header>
 
 <div class="container">
@@ -432,7 +445,7 @@
     <div id="terrainHorsVerif" class="hidden">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h2 style="margin:0;font-size:1.05rem;">Anomalie</h2>
+          <h2 style="margin:0;font-size:1.05rem;">Anomalie hors vérif</h2>
           <button class="btn btn-secondary btn-sm" onclick="showTerrainHome()">← Accueil</button>
         </div>
 
@@ -468,6 +481,7 @@
   <div id="viewPin" class="hidden">
     <div class="card" style="max-width:360px;margin:24px auto;text-align:center;">
       <h2 style="margin:0 0 6px;">Accès Admin</h2>
+      <p class="muted" style="margin:0 0 12px;">PIN par défaut : <strong>1234</strong></p>
       <input type="password" id="pinInput" inputmode="numeric" placeholder="••••" style="text-align:center;font-size:1.25rem;letter-spacing:5px;" />
       <div style="display:flex;gap:8px;">
         <button class="btn btn-secondary btn-block" onclick="closeAdmin()">Annuler</button>
@@ -592,10 +606,11 @@
     <div id="adminSave" class="hidden">
       <div class="card">
         <h3 style="margin:0 0 6px;font-size:1rem;">Sauvegarde & Export</h3>
-        <p class="muted" style="margin-top:0;">Sauvegarde locale active dans ce navigateur. Exportez un JSON de temps en temps en sécurité.</p>
+        <p class="muted" style="margin-top:0;">Synchronisé avec Google Sheets dès que l'URL Apps Script est renseignée, avec cache local de secours.</p>
         <div class="row-actions">
           <button class="btn btn-primary" onclick="exportJSON()">Export JSON</button>
           <button class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
+          <button class="btn btn-ok" onclick="pushToCloud(true)">Forcer synchro Sheets</button>
         </div>
         <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
         <label>Importer un JSON</label>
@@ -617,7 +632,10 @@
 <div id="toast" class="toast hidden"></div>
 
 <script>
-  const STORAGE_KEY = "caserne_nouvion_v4";
+  // Collez ici l'URL Web App de votre Google Apps Script (ex: "https://script.google.com/macros/s/XXXX/exec")
+  const SHEET_API_URL = "";
+
+  const STORAGE_KEY = "caserne_nouvion_v5";
   const ENGINS = ["FPTGP", "VTU", "VPA"];
 
   const defaultData = {
@@ -641,14 +659,86 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return structuredClone(defaultData);
       const parsed = JSON.parse(raw);
-      return { ...structuredClone(defaultData), ...parsed };
+      return {
+        ...structuredClone(defaultData),
+        ...parsed,
+        adminPin: String(parsed.adminPin || "1234")
+      };
     } catch {
       return structuredClone(defaultData);
     }
   }
 
+  function setSyncStatus(text) {
+    const el = document.getElementById("syncPill");
+    if (el) el.textContent = text;
+  }
+
   function saveDB() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    if (SHEET_API_URL) {
+      pushToCloud(false);
+    } else {
+      setSyncStatus("Local");
+    }
+  }
+
+  async function syncFromCloud(showToast) {
+    if (!SHEET_API_URL) {
+      setSyncStatus("Local");
+      if (showToast) toast("Mode local actif (URL Sheets non configurée)");
+      return;
+    }
+    setSyncStatus("Synchro...");
+    try {
+      const res = await fetch(SHEET_API_URL);
+      const cloud = await res.json();
+      if (cloud && Array.isArray(cloud.items)) {
+        db = {
+          adminPin: String(cloud.adminPin || db.adminPin || "1234"),
+          items: cloud.items.map(i => ({ ...i, expectedQty: Number(i.expectedQty) || 1, lastCheck: i.lastCheck || null })),
+          checks: Array.isArray(cloud.checks) ? cloud.checks : [],
+          anomalies: Array.isArray(cloud.anomalies) ? cloud.anomalies : []
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        setSyncStatus("Sheets OK");
+        if (isAdmin) {
+          const activeTab = document.querySelector(".chip.active")?.dataset.tab || "dash";
+          switchAdminTab(activeTab);
+        } else if (!document.getElementById("terrainVerif").classList.contains("hidden") && currentVerifEngin) {
+          renderVerifItems();
+        }
+        if (showToast) toast("Données synchronisées");
+      }
+    } catch {
+      setSyncStatus("Hors ligne");
+      if (showToast) toast("Impossible de joindre Google Sheets");
+    }
+  }
+
+  async function pushToCloud(showToast) {
+    if (!SHEET_API_URL) return;
+    setSyncStatus("Envoi...");
+    try {
+      // On n'envoie pas les photos base64 volumineuses vers Google Sheets pour éviter la limite de taille de cellule
+      const cleanPayload = {
+        adminPin: String(db.adminPin || "1234"),
+        items: (db.items || []).map(i => ({ ...i, photo: "" })),
+        checks: db.checks || [],
+        anomalies: (db.anomalies || []).map(a => ({ ...a, photo: "" }))
+      };
+      await fetch(SHEET_API_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(cleanPayload)
+      });
+      setSyncStatus("Sheets OK");
+      if (showToast) toast("Envoyé vers Google Sheets");
+    } catch {
+      setSyncStatus("En attente");
+      if (showToast) toast("Erreur d'envoi Sheets");
+    }
   }
 
   function toast(msg) {
@@ -664,7 +754,9 @@
 
   function formatDate(iso) {
     if (!iso) return "Jamais";
-    return new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
   }
 
   function isAriItem(item) {
@@ -711,7 +803,7 @@
 
   function checkPin() {
     const val = document.getElementById("pinInput").value.trim();
-    if (val === db.adminPin) {
+    if (val === String(db.adminPin)) {
       isAdmin = true;
       document.getElementById("viewPin").classList.add("hidden");
       document.getElementById("viewTerrain").classList.add("hidden");
@@ -1190,6 +1282,9 @@
     document.getElementById("newPinInput").value = "";
     toast("PIN mis à jour");
   }
+
+  // Chargement initial depuis Google Sheets si configuré
+  syncFromCloud(false);
 </script>
 </body>
 </html>
