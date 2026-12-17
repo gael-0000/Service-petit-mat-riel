@@ -405,14 +405,14 @@
           <div class="icon">✅</div>
           <div>
             <strong>Vérification</strong>
-            <span>Contrôler FPTGP, VTU, VPA par zone ou lot</span>
+            <span>Contrôle des véhicules</span>
           </div>
         </button>
         <button class="big-btn alert-btn" onclick="openHorsVerifFlow()">
           <div class="icon">⚠️</div>
           <div>
-            <strong>Anomalie hors vérif</strong>
-            <span>Remonter un défaut ou un manque à tout moment</span>
+            <strong>Signaler un problème</strong>
+            <span>Remonter un défaut ou un manque</span>
           </div>
         </button>
       </div>
@@ -445,7 +445,7 @@
     <div id="terrainHorsVerif" class="hidden">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h2 style="margin:0;font-size:1.05rem;">Anomalie hors vérif</h2>
+          <h2 style="margin:0;font-size:1.05rem;">Signaler un problème</h2>
           <button class="btn btn-secondary btn-sm" onclick="showTerrainHome()">← Accueil</button>
         </div>
 
@@ -481,7 +481,6 @@
   <div id="viewPin" class="hidden">
     <div class="card" style="max-width:360px;margin:24px auto;text-align:center;">
       <h2 style="margin:0 0 6px;">Accès Admin</h2>
-      <p class="muted" style="margin:0 0 12px;">PIN par défaut : <strong>1234</strong></p>
       <input type="password" id="pinInput" inputmode="numeric" placeholder="••••" style="text-align:center;font-size:1.25rem;letter-spacing:5px;" />
       <div style="display:flex;gap:8px;">
         <button class="btn btn-secondary btn-block" onclick="closeAdmin()">Annuler</button>
@@ -606,7 +605,6 @@
     <div id="adminSave" class="hidden">
       <div class="card">
         <h3 style="margin:0 0 6px;font-size:1rem;">Sauvegarde & Export</h3>
-        <p class="muted" style="margin-top:0;">Synchronisé avec Google Sheets dès que l'URL Apps Script est renseignée, avec cache local de secours.</p>
         <div class="row-actions">
           <button class="btn btn-primary" onclick="exportJSON()">Export JSON</button>
           <button class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
