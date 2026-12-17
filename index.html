@@ -3,16 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gestion Matériel Caserne</title>
+  <title>Petit Matériel Caserne</title>
   <style>
     :root {
-      --red: #c62828;
-      --red-dark: #8e0000;
-      --bg: #f4f6f8;
+      --primary: #b91c1c;
+      --primary-dark: #7f1d1d;
+      --primary-soft: #fef2f2;
+      --accent: #0f172a;
+      --bg: #eef2f6;
       --card: #ffffff;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --border: #e5e7eb;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
       --ok: #15803d;
       --ok-bg: #dcfce7;
       --warn: #b45309;
@@ -27,13 +29,16 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at top right, rgba(185, 28, 28, 0.08), transparent 42%),
+        var(--bg);
       color: var(--text);
-      padding-bottom: 40px;
+      padding-bottom: 48px;
+      min-height: 100vh;
     }
 
     header {
-      background: var(--red);
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
       color: #fff;
       padding: 14px 16px;
       display: flex;
@@ -42,18 +47,41 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      box-shadow: 0 2px 6px rgba(0,0,0,.15);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
     }
     header h1 {
       margin: 0;
       font-size: 1.05rem;
-      font-weight: 700;
+      font-weight: 800;
+      letter-spacing: -0.01em;
     }
-    header small {
-      display: block;
-      font-size: 0.72rem;
-      opacity: 0.9;
-      font-weight: 400;
+    .mode-pill {
+      display: inline-block;
+      margin-top: 2px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: rgba(255, 255, 255, 0.18);
     }
 
     .container {
@@ -65,10 +93,23 @@
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
+      border-radius: 14px;
+      padding: 15px;
       margin-bottom: 12px;
-      box-shadow: 0 1px 2px rgba(0,0,0,.04);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 22px 14px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+    .empty-state strong {
+      display: block;
+      font-size: 0.96rem;
+      margin-bottom: 4px;
     }
 
     .btn {
@@ -80,14 +121,15 @@
       border-radius: 10px;
       padding: 11px 14px;
       font-size: 0.92rem;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
-      transition: 0.15s;
+      transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
     }
     .btn:active { transform: scale(0.98); }
-    .btn-primary { background: var(--red); color: #fff; }
-    .btn-primary:hover { background: var(--red-dark); }
-    .btn-secondary { background: #e5e7eb; color: var(--text); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
     .btn-blue { background: var(--blue); color: #fff; }
     .btn-ok { background: var(--ok); color: #fff; }
     .btn-sm { padding: 7px 10px; font-size: 0.8rem; border-radius: 8px; }
@@ -97,37 +139,50 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: 12px;
-      margin-top: 8px;
+      margin-top: 6px;
     }
     .big-btn {
       background: var(--card);
-      border: 2px solid var(--border);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--primary);
       border-radius: 14px;
-      padding: 20px 16px;
+      padding: 18px 16px;
       text-align: left;
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 14px;
-      box-shadow: 0 2px 4px rgba(0,0,0,.05);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .big-btn:hover { border-color: var(--red); }
+    .big-btn.alert-btn {
+      border-left-color: var(--warn);
+    }
+    .big-btn:hover {
+      border-color: #94a3b8;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+    }
+    .big-btn:active { transform: scale(0.99); }
     .big-btn .icon {
-      font-size: 1.9rem;
-      width: 48px;
-      height: 48px;
+      font-size: 1.7rem;
+      width: 50px;
+      height: 50px;
       border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #fef2f2;
+      background: var(--primary-soft);
+      flex-shrink: 0;
+    }
+    .big-btn.alert-btn .icon {
+      background: var(--warn-bg);
     }
     .big-btn strong { display: block; font-size: 1.05rem; margin-bottom: 2px; }
     .big-btn span { font-size: 0.84rem; color: var(--muted); }
 
     .grid-3 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
     .grid-2 {
@@ -138,42 +193,53 @@
 
     label {
       display: block;
-      font-size: 0.82rem;
-      font-weight: 600;
+      font-size: 0.8rem;
+      font-weight: 700;
       margin-bottom: 4px;
-      color: #374151;
+      color: #334155;
     }
     input, select, textarea {
       width: 100%;
-      padding: 10px;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
+      padding: 10px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
       font-size: 0.92rem;
       font-family: inherit;
       background: #fff;
       margin-bottom: 10px;
+      color: var(--text);
     }
-    textarea { min-height: 70px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
+    }
+    textarea { min-height: 72px; resize: vertical; }
 
     .chip-tabs {
       display: flex;
       gap: 6px;
-      flex-wrap: wrap;
+      overflow-x: auto;
+      padding-bottom: 4px;
       margin-bottom: 12px;
+      scrollbar-width: none;
     }
+    .chip-tabs::-webkit-scrollbar { display: none; }
     .chip {
-      padding: 8px 12px;
+      padding: 8px 13px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: #fff;
-      font-size: 0.84rem;
-      font-weight: 600;
+      font-size: 0.82rem;
+      font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .chip.active {
-      background: var(--red);
+      background: var(--accent);
       color: #fff;
-      border-color: var(--red);
+      border-color: var(--accent);
     }
 
     .badge {
@@ -190,7 +256,7 @@
 
     .item-row {
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 11px;
       padding: 12px;
       margin-bottom: 10px;
       background: #fff;
@@ -199,36 +265,47 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 8px;
+      gap: 10px;
       margin-bottom: 6px;
     }
     .item-meta {
       font-size: 0.78rem;
       color: var(--muted);
+      margin-top: 2px;
     }
     .item-photo {
       width: 64px;
       height: 64px;
       object-fit: cover;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border);
+      flex-shrink: 0;
     }
 
     .stat-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-bottom: 12px;
     }
     .stat-box {
       background: #fff;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
+      border-radius: 12px;
+      padding: 12px 10px;
       text-align: center;
     }
-    .stat-box strong { display: block; font-size: 1.3rem; color: var(--red); }
-    .stat-box span { font-size: 0.75rem; color: var(--muted); }
+    .stat-box strong { display: block; font-size: 1.35rem; color: var(--primary); }
+    .stat-box span { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+
+    .engin-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .engin-line:last-child { border-bottom: none; }
 
     .hidden { display: none !important; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
@@ -238,24 +315,28 @@
       bottom: 18px;
       left: 50%;
       transform: translateX(-50%);
-      background: #111827;
+      background: var(--accent);
       color: #fff;
       padding: 10px 16px;
       border-radius: 999px;
       font-size: 0.85rem;
+      font-weight: 600;
       z-index: 50;
-      box-shadow: 0 4px 12px rgba(0,0,0,.25);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
     }
   </style>
 </head>
 <body>
 
 <header>
-  <div>
-    <h1>🚒 Petit Matériel Caserne</h1>
-    <small id="headerSubtitle">Espace Terrain</small>
+  <div class="brand">
+    <div class="brand-badge" id="brandLogo">🚒</div>
+    <div>
+      <h1>Petit Matériel</h1>
+      <span class="mode-pill" id="modePill">Terrain</span>
+    </div>
   </div>
-  <button class="btn btn-sm" id="modeToggleBtn" style="background:rgba(255,255,255,.2);color:#fff;">🔒 Admin</button>
+  <button class="btn btn-sm" id="modeToggleBtn" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.25);">🔒 Admin</button>
 </header>
 
 <div class="container">
@@ -263,25 +344,20 @@
   <!-- ==================== ESPACE TERRAIN ==================== -->
   <div id="viewTerrain">
 
-    <!-- Accueil Terrain (2 gros boutons) -->
     <div id="terrainHome">
-      <div class="card">
-        <h2 style="margin:0 0 6px;font-size:1.1rem;">Que souhaitez-vous faire ?</h2>
-        <p class="muted" style="margin:0;">Choisissez une action ci-dessous. Aucune donnée sensible n'est modifiable depuis cet espace.</p>
-      </div>
       <div class="big-actions">
         <button class="big-btn" onclick="openVerifFlow()">
           <div class="icon">✅</div>
           <div>
-            <strong>Vérification du samedi</strong>
-            <span>Contrôler un engin (FPTGP, VTU, VPA), une zone ou un lot.</span>
+            <strong>Vérification</strong>
+            <span>Contrôler FPTGP, VTU, VPA par zone ou lot</span>
           </div>
         </button>
-        <button class="big-btn" onclick="openHorsVerifFlow()">
+        <button class="big-btn alert-btn" onclick="openHorsVerifFlow()">
           <div class="icon">⚠️</div>
           <div>
-            <strong>Signaler une anomalie (hors vérif)</strong>
-            <span>Casse, manque ou défaut constaté en retour d'inter ou en manœuvre.</span>
+            <strong>Anomalie hors vérif</strong>
+            <span>Remonter un défaut ou un manque à tout moment</span>
           </div>
         </button>
       </div>
@@ -290,19 +366,19 @@
     <!-- Tunnel Vérification -->
     <div id="terrainVerif" class="hidden">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <h2 style="margin:0;font-size:1.05rem;">Vérification</h2>
-          <button class="btn btn-secondary btn-sm" onclick="showTerrainHome()">← Retour</button>
+          <button class="btn btn-secondary btn-sm" onclick="showTerrainHome()">← Accueil</button>
         </div>
 
-        <label>Votre nom / prénom</label>
-        <input type="text" id="verifAgent" placeholder="Ex : Sapeur Dupont" />
+        <label>Agent</label>
+        <input type="text" id="verifAgent" placeholder="Ex : Dupont" />
 
-        <label>1. Choisir l'engin</label>
+        <label>Engin</label>
         <div class="grid-3" id="verifEnginBtns"></div>
 
-        <div id="verifZoneWrap" class="hidden" style="margin-top:10px;">
-          <label>2. Choisir la zone / le lot</label>
+        <div id="verifZoneWrap" class="hidden" style="margin-top:12px;">
+          <label>Zone / Lot</label>
           <select id="verifZoneSelect" onchange="renderVerifItems()"></select>
         </div>
       </div>
@@ -314,12 +390,12 @@
     <div id="terrainHorsVerif" class="hidden">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h2 style="margin:0;font-size:1.05rem;">Signaler une anomalie</h2>
-          <button class="btn btn-secondary btn-sm" onclick="showTerrainHome()">← Retour</button>
+          <h2 style="margin:0;font-size:1.05rem;">Anomalie hors vérif</h2>
+          <button class="btn btn-secondary btn-sm" onclick="showTerrainHome()">← Accueil</button>
         </div>
 
-        <label>Votre nom / prénom</label>
-        <input type="text" id="hvAgent" placeholder="Ex : Sapeur Dupont" />
+        <label>Agent</label>
+        <input type="text" id="hvAgent" placeholder="Ex : Dupont" />
 
         <div class="grid-2">
           <div>
@@ -332,16 +408,16 @@
           </div>
         </div>
 
-        <label>Matériel concerné</label>
+        <label>Matériel</label>
         <select id="hvItem"></select>
 
-        <label>Description du problème / motif</label>
-        <textarea id="hvComment" placeholder="Ex : Flexible percé, lampe cassée, élément manquant..."></textarea>
+        <label>Motif / Description</label>
+        <textarea id="hvComment" placeholder="Défaut constaté, casse, manque..."></textarea>
 
-        <label>Photo (optionnel)</label>
+        <label>Photo</label>
         <input type="file" id="hvPhoto" accept="image/*" capture="environment" />
 
-        <button class="btn btn-primary btn-block" onclick="submitHorsVerif()">Envoyer le signalement</button>
+        <button class="btn btn-primary btn-block" onclick="submitHorsVerif()">Envoyer l'anomalie</button>
       </div>
     </div>
   </div>
@@ -349,9 +425,9 @@
   <!-- ==================== CONNEXION ADMIN ==================== -->
   <div id="viewPin" class="hidden">
     <div class="card" style="max-width:360px;margin:24px auto;text-align:center;">
-      <h2 style="margin:0 0 8px;">Accès Admin</h2>
-      <p class="muted" style="margin:0 0 12px;">Entrez le code PIN (par défaut : <strong>1234</strong>).</p>
-      <input type="password" id="pinInput" inputmode="numeric" placeholder="Code PIN" style="text-align:center;font-size:1.2rem;letter-spacing:4px;" />
+      <h2 style="margin:0 0 6px;">Accès Admin</h2>
+      <p class="muted" style="margin:0 0 12px;">PIN par défaut : <strong>1234</strong></p>
+      <input type="password" id="pinInput" inputmode="numeric" placeholder="••••" style="text-align:center;font-size:1.25rem;letter-spacing:5px;" />
       <div style="display:flex;gap:8px;">
         <button class="btn btn-secondary btn-block" onclick="closeAdmin()">Annuler</button>
         <button class="btn btn-primary btn-block" onclick="checkPin()">Entrer</button>
@@ -362,18 +438,18 @@
   <!-- ==================== ESPACE ADMIN ==================== -->
   <div id="viewAdmin" class="hidden">
     <div class="chip-tabs">
-      <button class="chip active" data-tab="dash" onclick="switchAdminTab('dash')">📊 Aperçu</button>
-      <button class="chip" data-tab="inv" onclick="switchAdminTab('inv')">📦 Inventaire</button>
-      <button class="chip" data-tab="anom" onclick="switchAdminTab('anom')">⚠️ Anomalies</button>
-      <button class="chip" data-tab="hist" onclick="switchAdminTab('hist')">🕒 Dates vérif</button>
-      <button class="chip" data-tab="save" onclick="switchAdminTab('save')">💾 Sauvegarde</button>
+      <button class="chip active" data-tab="dash" onclick="switchAdminTab('dash')">Aperçu</button>
+      <button class="chip" data-tab="inv" onclick="switchAdminTab('inv')">Inventaire</button>
+      <button class="chip" data-tab="anom" onclick="switchAdminTab('anom')">Anomalies</button>
+      <button class="chip" data-tab="hist" onclick="switchAdminTab('hist')">Dates vérif</button>
+      <button class="chip" data-tab="save" onclick="switchAdminTab('save')">Sauvegarde</button>
     </div>
 
     <!-- Tab Aperçu -->
     <div id="adminDash">
       <div class="stat-grid" id="adminStats"></div>
       <div class="card">
-        <h3 style="margin:0 0 8px;font-size:1rem;">Répartition par engin</h3>
+        <h3 style="margin:0 0 6px;font-size:1rem;">État par engin</h3>
         <div id="adminEnginSummary"></div>
       </div>
     </div>
@@ -381,7 +457,7 @@
     <!-- Tab Inventaire -->
     <div id="adminInv" class="hidden">
       <div class="card">
-        <h3 style="margin:0 0 10px;font-size:1rem;">Ajouter du matériel</h3>
+        <h3 style="margin:0 0 10px;font-size:1rem;">Ajouter un équipement</h3>
         <div class="grid-2">
           <div>
             <label>Engin</label>
@@ -398,13 +474,13 @@
         </div>
 
         <label>Nom du matériel</label>
-        <input type="text" id="addName" placeholder="Ex : ARI, LDV 500, Caisse à outils" oninput="autoCheckAri()" />
+        <input type="text" id="addName" placeholder="Ex : ARI Dräger, LDV 500, Cônes..." oninput="autoCheckAri()" />
 
         <div class="grid-2">
           <div>
             <label>Type de contrôle</label>
             <select id="addType" onchange="toggleAddTypeFields()">
-              <option value="unitaire">Unitaire (Présent / OK)</option>
+              <option value="unitaire">Unitaire</option>
               <option value="quantite">Quantité</option>
               <option value="pression">Pression (bars) — ARI uniquement</option>
             </select>
@@ -415,7 +491,7 @@
           </div>
         </div>
 
-        <label>Fréquence de vérif</label>
+        <label>Fréquence</label>
         <select id="addFreq">
           <option value="Hebdomadaire">Hebdomadaire</option>
           <option value="Mensuelle">Mensuelle</option>
@@ -423,15 +499,15 @@
           <option value="Aucune">Aucune</option>
         </select>
 
-        <label>Photo de référence (optionnel)</label>
+        <label>Photo</label>
         <input type="file" id="addPhoto" accept="image/*" />
 
-        <button class="btn btn-primary btn-block" onclick="addItem()">+ Ajouter à l'inventaire</button>
+        <button class="btn btn-primary btn-block" onclick="addItem()">+ Ajouter</button>
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <h3 style="margin:0;font-size:1rem;">Inventaire complet</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h3 style="margin:0;font-size:1rem;">Inventaire</h3>
           <select id="invFilterEngin" style="width:auto;margin:0;" onchange="renderAdminInventory()">
             <option value="ALL">Tous les engins</option>
             <option value="FPTGP">FPTGP</option>
@@ -439,6 +515,10 @@
             <option value="VPA">VPA</option>
           </select>
         </div>
+
+        <label for="invSearchInput">Recherche (matériel, zone ou lot)</label>
+        <input type="search" id="invSearchInput" placeholder="Rechercher : ARI, coffre 1, lance..." oninput="renderAdminInventory()" />
+
         <div id="adminInvList"></div>
       </div>
     </div>
@@ -446,8 +526,8 @@
     <!-- Tab Anomalies -->
     <div id="adminAnom" class="hidden">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <h3 style="margin:0;font-size:1rem;">Suivi des anomalies</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:1rem;">Anomalies</h3>
           <select id="anomFilterStatus" style="width:auto;margin:0;" onchange="renderAdminAnomalies()">
             <option value="ALL">Tous les statuts</option>
             <option value="À faire">À faire</option>
@@ -462,7 +542,7 @@
     <!-- Tab Dates de vérif -->
     <div id="adminHist" class="hidden">
       <div class="card">
-        <h3 style="margin:0 0 8px;font-size:1rem;">Historique des vérifications</h3>
+        <h3 style="margin:0 0 10px;font-size:1rem;">Historique des vérifications</h3>
         <div id="adminHistList"></div>
       </div>
     </div>
@@ -470,23 +550,22 @@
     <!-- Tab Sauvegarde -->
     <div id="adminSave" class="hidden">
       <div class="card">
-        <h3 style="margin:0 0 8px;font-size:1rem;">Sauvegardes & Exports</h3>
-        <p class="muted" style="margin-top:0;">Les données sont stockées automatiquement dans ce navigateur. Pensez à exporter une copie JSON régulièrement.</p>
+        <h3 style="margin:0 0 6px;font-size:1rem;">Sauvegarde & Export</h3>
+        <p class="muted" style="margin-top:0;">Sauvegarde locale active dans ce navigateur. Exportez un JSON de temps en temps en sécurité.</p>
         <div class="row-actions">
-          <button class="btn btn-primary" onclick="exportJSON()">⬇️ Exporter JSON (complet)</button>
-          <button class="btn btn-blue" onclick="exportCSV()">⬇️ Exporter CSV (Excel)</button>
+          <button class="btn btn-primary" onclick="exportJSON()">Export JSON</button>
+          <button class="btn btn-blue" onclick="exportCSV()">Export CSV</button>
         </div>
         <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
-        <label>Importer une sauvegarde JSON</label>
+        <label>Importer un JSON</label>
         <input type="file" id="importFile" accept=".json" onchange="importJSON(event)" />
       </div>
 
       <div class="card">
-        <h3 style="margin:0 0 8px;font-size:1rem;">Sécurité Admin</h3>
-        <label>Nouveau code PIN Admin</label>
+        <h3 style="margin:0 0 8px;font-size:1rem;">Code PIN Admin</h3>
         <div style="display:flex;gap:8px;">
-          <input type="password" id="newPinInput" inputmode="numeric" placeholder="Nouveau code PIN" style="margin:0;" />
-          <button class="btn btn-secondary" onclick="updatePin()">Modifier</button>
+          <input type="password" id="newPinInput" inputmode="numeric" placeholder="Nouveau PIN (4 chiffres min.)" style="margin:0;" />
+          <button class="btn btn-secondary" onclick="updatePin()">Valider</button>
         </div>
       </div>
     </div>
@@ -497,7 +576,7 @@
 <div id="toast" class="toast hidden"></div>
 
 <script>
-  const STORAGE_KEY = "caserne_materiel_v2";
+  const STORAGE_KEY = "caserne_materiel_v3";
   const ENGINS = ["FPTGP", "VTU", "VPA"];
 
   const defaultData = {
@@ -535,7 +614,7 @@
     const el = document.getElementById("toast");
     el.textContent = msg;
     el.classList.remove("hidden");
-    setTimeout(() => el.classList.add("hidden"), 2600);
+    setTimeout(() => el.classList.add("hidden"), 2500);
   }
 
   function uid() {
@@ -597,7 +676,7 @@
       document.getElementById("viewTerrain").classList.add("hidden");
       document.getElementById("viewAdmin").classList.remove("hidden");
       document.getElementById("modeToggleBtn").textContent = "↩ Terrain";
-      document.getElementById("headerSubtitle").textContent = "Espace Admin";
+      document.getElementById("modePill").textContent = "Admin";
       switchAdminTab("dash");
     } else {
       toast("Code PIN incorrect");
@@ -610,7 +689,7 @@
     document.getElementById("viewAdmin").classList.add("hidden");
     document.getElementById("viewTerrain").classList.remove("hidden");
     document.getElementById("modeToggleBtn").textContent = "🔒 Admin";
-    document.getElementById("headerSubtitle").textContent = "Espace Terrain";
+    document.getElementById("modePill").textContent = "Terrain";
     showTerrainHome();
   }
 
@@ -639,7 +718,11 @@
     const zoneWrap = document.getElementById("verifZoneWrap");
     if (!zones.length) {
       zoneWrap.classList.add("hidden");
-      document.getElementById("verifItemsList").innerHTML = `<div class="card muted">Aucun matériel enregistré pour ${engin}.</div>`;
+      document.getElementById("verifItemsList").innerHTML = `
+        <div class="empty-state">
+          <strong>Aucun matériel sur ${engin}</strong>
+          <span class="muted">Ajoutez des équipements depuis l'espace Admin.</span>
+        </div>`;
       return;
     }
     zoneWrap.classList.remove("hidden");
@@ -673,10 +756,10 @@
 
           <div class="grid-2">
             <div>
-              <label>Résultat</label>
+              <label>État</label>
               <select id="res_${item.id}" onchange="toggleAnomBox('${item.id}')">
-                <option value="OK">✅ OK</option>
-                <option value="Anomalie">⚠️ Anomalie</option>
+                <option value="OK">OK</option>
+                <option value="Anomalie">Anomalie</option>
               </select>
             </div>
             ${showPressure ? `
@@ -692,13 +775,13 @@
           </div>
 
           <div id="anomBox_${item.id}" class="hidden">
-            <label>Motif de l'anomalie</label>
+            <label>Motif</label>
             <textarea id="com_${item.id}" placeholder="Décrivez le défaut ou le manque..."></textarea>
-            <label>Photo du défaut (optionnel)</label>
+            <label>Photo</label>
             <input type="file" id="pho_${item.id}" accept="image/*" capture="environment" />
           </div>
 
-          <button class="btn btn-ok btn-block btn-sm" onclick="saveVerif('${item.id}')">Valider ce matériel</button>
+          <button class="btn btn-ok btn-block btn-sm" onclick="saveVerif('${item.id}')">Valider</button>
         </div>
       `;
     }).join("");
@@ -754,7 +837,7 @@
     }
 
     saveDB();
-    toast(`Vérification enregistrée : ${item.name}`);
+    toast(`Enregistré : ${item.name}`);
     renderVerifItems();
   }
 
@@ -792,7 +875,7 @@
     const itemId = document.getElementById("hvItem").value;
     const comment = document.getElementById("hvComment").value.trim();
     if (!comment) {
-      toast("Merci de décrire le problème");
+      toast("Indiquez le motif");
       return;
     }
     const found = db.items.find(i => i.id === itemId);
@@ -813,7 +896,7 @@
     saveDB();
     document.getElementById("hvComment").value = "";
     document.getElementById("hvPhoto").value = "";
-    toast("Signalement envoyé aux admins !");
+    toast("Anomalie transmise");
     showTerrainHome();
   }
 
@@ -833,16 +916,16 @@
     const openAnom = db.anomalies.filter(a => a.status !== "Géré").length;
     document.getElementById("adminStats").innerHTML = `
       <div class="stat-box"><strong>${db.items.length}</strong><span>Matériels</span></div>
-      <div class="stat-box"><strong>${openAnom}</strong><span>Anomalies actives</span></div>
-      <div class="stat-box"><strong>${db.checks.length}</strong><span>Vérifs faites</span></div>
+      <div class="stat-box"><strong>${openAnom}</strong><span>À traiter</span></div>
+      <div class="stat-box"><strong>${db.checks.length}</strong><span>Vérifs</span></div>
     `;
     document.getElementById("adminEnginSummary").innerHTML = ENGINS.map(e => {
       const count = db.items.filter(i => i.engin === e).length;
       const anom = db.anomalies.filter(a => a.engin === e && a.status !== "Géré").length;
       return `
-        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+        <div class="engin-line">
           <strong>${e}</strong>
-          <span class="muted">${count} matériel(s) • ${anom} anomalie(s) active(s)</span>
+          <span class="muted">${count} matériel(s) • ${anom > 0 ? `<span class="badge badge-bad">${anom} anomalie(s)</span>` : `<span class="badge badge-ok">RAS</span>`}</span>
         </div>`;
     }).join("");
   }
@@ -869,7 +952,7 @@
     const freq = document.getElementById("addFreq").value;
 
     if (!name) {
-      toast("Indiquez le nom du matériel");
+      toast("Nom requis");
       return;
     }
     const photo = await fileToDataURL(document.getElementById("addPhoto"));
@@ -887,7 +970,7 @@
     saveDB();
     document.getElementById("addName").value = "";
     document.getElementById("addPhoto").value = "";
-    toast("Matériel ajouté !");
+    toast("Ajouté à l'inventaire");
     renderAdminInventory();
   }
 
@@ -901,10 +984,24 @@
 
   function renderAdminInventory() {
     const filter = document.getElementById("invFilterEngin").value;
-    const list = filter === "ALL" ? db.items : db.items.filter(i => i.engin === filter);
+    const query = (document.getElementById("invSearchInput").value || "").trim().toLowerCase();
+
+    const list = db.items.filter(i => {
+      const matchEngin = filter === "ALL" || i.engin === filter;
+      const matchSearch = !query
+        || (i.name || "").toLowerCase().includes(query)
+        || (i.zone || "").toLowerCase().includes(query)
+        || (i.engin || "").toLowerCase().includes(query);
+      return matchEngin && matchSearch;
+    });
+
     const wrap = document.getElementById("adminInvList");
     if (!list.length) {
-      wrap.innerHTML = `<p class="muted">Aucun matériel.</p>`;
+      wrap.innerHTML = `
+        <div class="empty-state">
+          <strong>Aucun résultat</strong>
+          <span class="muted">Modifiez votre recherche ou ajoutez du matériel.</span>
+        </div>`;
       return;
     }
     wrap.innerHTML = list.map(item => `
@@ -921,7 +1018,7 @@
           ${item.photo ? `<img src="${item.photo}" class="item-photo" alt="${item.name}">` : ""}
         </div>
         <div class="row-actions">
-          <button class="btn btn-secondary btn-sm" onclick="deleteItem('${item.id}')">🗑️ Retirer (cassé / réformé)</button>
+          <button class="btn btn-secondary btn-sm" onclick="deleteItem('${item.id}')">Retirer</button>
         </div>
       </div>
     `).join("");
@@ -940,7 +1037,11 @@
     const list = filter === "ALL" ? db.anomalies : db.anomalies.filter(a => a.status === filter);
     const wrap = document.getElementById("adminAnomList");
     if (!list.length) {
-      wrap.innerHTML = `<p class="muted">Aucune anomalie.</p>`;
+      wrap.innerHTML = `
+        <div class="empty-state">
+          <strong>Aucune anomalie</strong>
+          <span class="muted">Rien à signaler sur ce filtre.</span>
+        </div>`;
       return;
     }
     wrap.innerHTML = list.map(a => {
@@ -968,7 +1069,11 @@
   function renderAdminHistory() {
     const wrap = document.getElementById("adminHistList");
     if (!db.checks.length) {
-      wrap.innerHTML = `<p class="muted">Aucune vérification enregistrée.</p>`;
+      wrap.innerHTML = `
+        <div class="empty-state">
+          <strong>Aucune vérification</strong>
+          <span class="muted">Les contrôles validés sur le terrain apparaîtront ici.</span>
+        </div>`;
       return;
     }
     wrap.innerHTML = db.checks.slice(0, 80).map(c => `
@@ -1021,13 +1126,13 @@
         if (parsed.items && Array.isArray(parsed.items)) {
           db = { ...structuredClone(defaultData), ...parsed };
           saveDB();
-          toast("Sauvegarde importée !");
+          toast("Sauvegarde importée");
           switchAdminTab("dash");
         } else {
           toast("Fichier invalide");
         }
       } catch {
-        toast("Erreur de lecture du fichier");
+        toast("Erreur de lecture");
       }
     };
     reader.readAsText(file);
@@ -1036,13 +1141,13 @@
   function updatePin() {
     const np = document.getElementById("newPinInput").value.trim();
     if (!np || np.length < 4) {
-      toast("Minimum 4 caractères");
+      toast("4 caractères minimum");
       return;
     }
     db.adminPin = np;
     saveDB();
     document.getElementById("newPinInput").value = "";
-    toast("Code PIN mis à jour !");
+    toast("PIN mis à jour");
   }
 </script>
 </body>
