@@ -429,3 +429,52 @@ textarea { min-height: 72px; resize: vertical; }
   z-index: 50;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
 }
+/* Couleurs distinctes Accueil : Terrain vs Admin */
+.grid a.btn[href*="terrain"] {
+  background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+  color: #fff;
+  border: 1px solid rgba(2, 132, 199, 0.4);
+  padding: 16px 18px;
+}
+
+.grid a.btn[href*="admin"] {
+  background: var(--accent);
+  color: #f8fafc;
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  padding: 16px 18px;
+}
+
+/* Ambiance fond selon l'engin en cours de vérif */
+[data-engin*="fpt"] {
+  background: radial-gradient(circle at top, rgba(234, 88, 12, 0.16), transparent 55%),
+    radial-gradient(circle at bottom right, rgba(220, 38, 38, 0.14), transparent 55%);
+  border-color: rgba(234, 88, 12, 0.45);
+}
+
+[data-engin*="vsav"] {
+  background: radial-gradient(circle at top, rgba(37, 99, 235, 0.18), transparent 55%),
+    radial-gradient(circle at bottom right, rgba(2, 132, 199, 0.12), transparent 55%);
+  border-color: rgba(37, 99, 235, 0.45);
+}
+
+[data-engin*="vtu"] {
+  background: radial-gradient(circle at top, rgba(22, 163, 74, 0.17), transparent 55%),
+    radial-gradient(circle at bottom right, rgba(21, 128, 61, 0.1), transparent 55%);
+  border-color: rgba(22, 163, 74, 0.45);
+}
+
+[data-engin*="vpa"] {
+  background: radial-gradient(circle at top, rgba(234, 179, 8, 0.2), transparent 55%),
+    radial-gradient(circle at bottom right, rgba(100, 116, 139, 0.14), transparent 55%);
+  border-color: rgba(161, 98, 7, 0.45);
+}
+
+/* Recalage rapide de quelques boutons fréquents */
+.topbar .actions {
+  margin-left: auto;
+}
+
+.card > .row:first-child {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
