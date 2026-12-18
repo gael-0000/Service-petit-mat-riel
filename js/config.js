@@ -1,4 +1,3 @@
-const APP_CONFIG = {
-  API_URL: "COLLE_ICI_TON_URL_APPS_SCRIPT",
-  STORAGE_KEY: "spm_db_v1",
-  ADMIN_PIN_KEY: "spm_admin_pin"
+const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbxLsLiPo-HB0cEYo5kSGjzZ87ESVhmLdY6gqply8rTfj174X0_IBxX57uJ-iz__cz0Cew/exec";
+const STORAGE_KEY = "caserne_nouvion_v5";
+const ENGINS = ["FPTGP", "VTU", "VPA"];
