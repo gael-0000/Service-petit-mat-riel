@@ -744,5 +744,8 @@ function closeVerif() {
 
 // Chargement initial depuis Google Sheets si configuré
 document.addEventListener("DOMContentLoaded", () => {
+  if (typeof renderEnginsList === "function" && document.getElementById("enginsList")) {
+    renderEnginsList();
+  }
   syncFromCloud(false);
 });
