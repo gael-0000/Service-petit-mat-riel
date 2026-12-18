@@ -125,6 +125,25 @@ async function pushToCloud(showToast) {
     if (isNaN(d.getTime())) return String(iso);
     return d.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
   }
+function isEnginActif(val) {
+  if (val === false || val === 0) return false;
+  if (typeof val === "string") {
+    const s = val.trim().toLowerCase();
+    if (s === "false" || s === "0" || s === "non" || s === "inactif") return false;
+  }
+  return true;
+}
+
+function getEnginsList() {
+  if (typeof db !== "undefined" && Array.isArray(db.engins) && db.engins.length) {
+    return [...db.engins]
+      .filter((e) => isEnginActif(e.actif))
+      .sort((a, b) => (Number(a.ordre) || 999) - (Number(b.ordre) || 999))
+      .map((e) => String(e.nom || e.id || "").trim())
+      .filter(Boolean);
+  }
+  return typeof ENGINS !== "undefined" ? ENGINS : [];
+}
 
   function isAriItem(item) {
     return item.type === "pression" || /\bari\b/i.test(item.name || "");
