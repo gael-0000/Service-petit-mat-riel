@@ -353,14 +353,19 @@ async function submitHorsVerif() {
 // ---- Espace Admin ----
 function switchAdminTab(tab) {
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
-  ["dash", "inv", "anom", "hist", "save"].forEach(t => {
+  ["dash", "inv", "anom", "hist", "engins", "save"].forEach(t => {
     document.getElementById("admin" + t.charAt(0).toUpperCase() + t.slice(1))?.classList.toggle("hidden", t !== tab);
   });
   if (tab === "dash") renderAdminDash();
-  if (tab === "inv") renderAdminInventory();
+  if (tab === "inv") {
+    populateAdminEnginSelects();
+    renderAdminInventory();
+  }
   if (tab === "anom") renderAdminAnomalies();
   if (tab === "hist") renderAdminHistory();
+  if (tab === "engins") renderAdminEngins();
 }
+
 
 function renderAdminDash() {
   const statsEl = document.getElementById("adminStats");
@@ -598,6 +603,23 @@ function importJSON(e) {
     }
   };
   reader.readAsText(file);
+}
+function populateAdminEnginSelects() {
+  const engins = getEnginsList();
+  const addSel = document.getElementById("addEngin");
+  if (addSel) {
+    const prev = addSel.value;
+    addSel.innerHTML = engins.map(e => `<option value="${e}">${e}</option>`).join("");
+    if (prev && engins.includes(prev)) addSel.value = prev;
+  }
+  const filterSel = document.getElementById("invFilterEngin");
+  if (filterSel) {
+    const prev = filterSel.value || "ALL";
+    filterSel.innerHTML =
+      `<option value="ALL">Tous les engins</option>` +
+      engins.map(e => `<option value="${e}">${e}</option>`).join("");
+    filterSel.value = prev;
+  }
 }
 
 function updatePin() {
