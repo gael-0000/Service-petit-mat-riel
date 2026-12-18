@@ -626,6 +626,18 @@
   </div>
 
 </div>
+  <div id="photoModal" class="hidden" onclick="if(event.target===this)closePhotoModal()" style="position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div style="position:relative;max-width:92vw;max-height:90vh;background:#0f172a;border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px;box-shadow:0 16px 40px rgba(0,0,0,.5);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;color:#fff;">
+      <span id="photoModalTitle" style="font-size:.88rem;font-weight:700;">Aperçu photo</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <a id="photoModalLink" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;">Ouvrir Drive</a>
+        <button class="btn btn-red btn-sm" onclick="closePhotoModal()">✕</button>
+      </div>
+    </div>
+    <img id="photoModalImg" src="" alt="Agrandissement" style="display:block;max-width:86vw;max-height:76vh;object-fit:contain;border-radius:10px;background:#000;" />
+  </div>
+</div>
 
 <div id="toast" class="toast hidden"></div>
 
@@ -768,6 +780,40 @@ async function pushToCloud(showToast) {
   function isAriItem(item) {
     return item.type === "pression" || /\bari\b/i.test(item.name || "");
   }
+  function normalizePhotoUrl(url) {
+  if (!url) return "";
+  const s = String(url).trim();
+  if (s.startsWith("data:image/")) return s;
+  const mUc = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (s.includes("drive.google.com") && mUc) {
+    return `https://drive.google.com/thumbnail?id=${mUc[1]}&sz=w1200`;
+  }
+  const mFile = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (mFile) {
+    return `https://drive.google.com/thumbnail?id=${mFile[1]}&sz=w1200`;
+  }
+  return s;
+}
+
+function openPhotoModal(url, title = "Photo") {
+  const clean = normalizePhotoUrl(url);
+  if (!clean) return;
+  document.getElementById("photoModalTitle").textContent = title;
+  document.getElementById("photoModalImg").src = clean;
+  const link = document.getElementById("photoModalLink");
+  link.href = url;
+  link.classList.toggle("hidden", !String(url).startsWith("http"));
+  document.getElementById("photoModal").classList.remove("hidden");
+}
+
+function closePhotoModal() {
+  document.getElementById("photoModal").classList.add("hidden");
+  document.getElementById("photoModalImg").src = "";
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closePhotoModal();
+});
 
 async function compressPhoto(fileInput, maxSide = 520, quality = 0.52, maxChars = 42000) {
   const file = fileInput && fileInput.files && fileInput.files[0];
@@ -1179,7 +1225,7 @@ async function compressPhoto(fileInput, maxSide = 520, quality = 0.52, maxChars 
             </div>
             <div class="item-meta">Dernière vérif : ${formatDate(item.lastCheck)}</div>
           </div>
-          ${item.photo ? `<img src="${item.photo}" class="item-photo" alt="${item.name}">` : ""}
+          ${item.photo ? `<img src="${normalizePhotoUrl(item.photo)}" class="item-photo" style="cursor:pointer;" alt="${item.name}" onclick='openPhotoModal(${JSON.stringify(item.photo)}, ${JSON.stringify(item.name)})' onerror="this.outerHTML='<button class=\\'btn btn-secondary btn-sm\\' onclick=\\'window.open(${JSON.stringify(item.photo)},\\'_blank\\')\\'>Voir photo</button>'">` : ""}
         </div>
         <div class="row-actions">
           <button class="btn btn-secondary btn-sm" onclick="deleteItem('${item.id}')">Retirer</button>
@@ -1218,7 +1264,7 @@ async function compressPhoto(fileInput, maxSide = 520, quality = 0.52, maxChars 
               <div class="item-meta">${a.engin} • ${a.zone} • ${a.source} • ${formatDate(a.date)} (${a.agent})</div>
               <p style="margin:6px 0 0;font-size:0.9rem;">${a.comment}</p>
             </div>
-            ${a.photo ? `<img src="${a.photo}" class="item-photo" alt="Photo anomalie">` : ""}
+            ${a.photo ? `<img src="${normalizePhotoUrl(a.photo)}" class="item-photo" style="cursor:pointer;" alt="Photo anomalie" onclick='openPhotoModal(${JSON.stringify(a.photo)}, ${JSON.stringify(a.itemName)})' onerror="this.outerHTML='<button class=\\'btn btn-secondary btn-sm\\' onclick=\\'window.open(${JSON.stringify(a.photo)},\\'_blank\\')\\'>Voir photo</button>'">` : ""}
           </div>
           <div class="row-actions">
             <button class="btn btn-sm btn-secondary" onclick="setAnomStatus('${a.id}','À faire')">À faire</button>
