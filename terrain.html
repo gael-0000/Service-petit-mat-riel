@@ -1,1 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service Petit Matériel — Terrain</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Terrain</h1>
+    <nav class="actions">
+      <a class="btn" href="index.html">Accueil</a>
+      <a class="btn" href="admin.html">Admin</a>
+      <span id="syncPill" class="pill">Local</span>
+      <button type="button" class="btn" onclick="syncFromCloud(true)">Synchro</button>
+    </nav>
+  </header>
 
+  <main class="container">
+    <section id="terrainEngins" class="card">
+      <h2>Choisir un engin</h2>
+      <div id="enginsList" class="grid"></div>
+    </section>
+
+    <section id="terrainVerif" class="card hidden">
+      <div class="row">
+        <h2 id="verifTitle">Vérification</h2>
+        <button type="button" class="btn" onclick="closeVerif()">Retour aux engins</button>
+      </div>
+      <div id="verifItems"></div>
+    </section>
+
+    <section id="anomalyModal" class="card hidden">
+      <h3>Déclarer une anomalie</h3>
+      <form id="anomalyForm"></form>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
