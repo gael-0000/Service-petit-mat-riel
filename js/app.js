@@ -710,13 +710,15 @@ function renderEnginsList() {
   const wrap = document.getElementById("enginsList");
   if (!wrap) return;
   const list = getEnginsList();
-  wrap.innerHTML = list.map(e =>
-    `<button type="button" class="btn btn-primary" onclick="openTerrainEngin('${e}')">${e}</button>`
-  ).join("");
+  wrap.innerHTML = list.map((e) => {
+    const slug = enginSlug(e);
+    return `<button type="button" class="btn engin-choice" data-engin="${slug}" onclick="openTerrainEngin('${e}')">${e}</button>`;
+  }).join("");
 }
 
 function openTerrainEngin(engin) {
   currentVerifEngin = engin;
+  applyEnginTheme(engin);
   document.getElementById("terrainEngins")?.classList.add("hidden");
   document.getElementById("terrainVerif")?.classList.remove("hidden");
   const title = document.getElementById("verifTitle");
@@ -742,14 +744,23 @@ function closeVerif() {
   document.getElementById("terrainEngins")?.classList.remove("hidden");
 }
 function applyEnginTheme(engin) {
-  const slug = String(engin || "")
+  const slug = enginSlug(engin);
+  const targets = [
+    document.body,
+    document.getElementById("terrainVerif"),
+    document.querySelector("main.container")
+  ];
+  targets.forEach((el) => {
+    if (!el) return;
+    if (slug) el.dataset.engin = slug;
+    else delete el.dataset.engin;
+  });
+}
+function enginSlug(engin) {
+  return String(engin || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-");
-  const target = document.getElementById("terrainVerif") || document.querySelector("main.container");
-  if (!target) return;
-  if (slug) target.dataset.engin = slug;
-  else delete target.dataset.engin;
 }
 
 // Chargement initial depuis Google Sheets si configuré
