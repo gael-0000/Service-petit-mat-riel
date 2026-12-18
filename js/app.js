@@ -634,6 +634,113 @@ function updatePin() {
   if (input) input.value = "";
   toast("PIN mis à jour");
 }
+function unlockAdmin() {
+  const input = document.getElementById("adminPinInput") || document.getElementById("pinInput");
+  const val = input ? input.value.trim() : "";
+  if (val === String(db.adminPin)) {
+    isAdmin = true;
+    document.getElementById("adminLock")?.classList.add("hidden");
+    document.getElementById("adminPanel")?.classList.remove("hidden");
+    switchAdminTab("dash");
+  } else {
+    toast("Code PIN incorrect");
+  }
+}
+
+function addEngin() {
+  const input = document.getElementById("newEnginName");
+  const nom = input ? input.value.trim() : "";
+  if (!nom) {
+    toast("Nom d'engin requis");
+    return;
+  }
+  if (!Array.isArray(db.engins)) db.engins = [];
+  const exists = db.engins.some(e => String(e.nom || "").toLowerCase() === nom.toLowerCase());
+  if (exists) {
+    toast("Cet engin existe déjà");
+    return;
+  }
+  db.engins.push({
+    id: uid(),
+    nom,
+    actif: true,
+    ordre: db.engins.length + 1
+  });
+  input.value = "";
+  saveDB();
+  toast("Engin ajouté");
+  renderAdminEngins();
+  populateAdminEnginSelects();
+}
+
+function toggleEnginActif(id) {
+  if (!Array.isArray(db.engins)) return;
+  const engin = db.engins.find(e => e.id === id);
+  if (!engin) return;
+  engin.actif = !isEnginActif(engin.actif);
+  saveDB();
+  renderAdminEngins();
+  populateAdminEnginSelects();
+}
+
+function renderAdminEngins() {
+  const wrap = document.getElementById("adminEnginsList");
+  if (!wrap) return;
+  const list = Array.isArray(db.engins) ? db.engins : [];
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty-state"><strong>Aucun véhicule</strong><span class="muted">Ajoutez un engin ci-dessus.</span></div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(e => {
+    const actif = isEnginActif(e.actif);
+    return `
+      <div class="engin-line">
+        <div>
+          <strong>${e.nom || e.id}</strong>
+          <span class="badge ${actif ? "badge-ok" : "badge-warn"}">${actif ? "Actif" : "Inactif"}</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEnginActif('${e.id}')">
+          ${actif ? "Désactiver" : "Activer"}
+        </button>
+      </div>`;
+  }).join("");
+}
+
+function renderEnginsList() {
+  const wrap = document.getElementById("enginsList");
+  if (!wrap) return;
+  const list = getEnginsList();
+  wrap.innerHTML = list.map(e =>
+    `<button type="button" class="btn btn-primary" onclick="openTerrainEngin('${e}')">${e}</button>`
+  ).join("");
+}
+
+function openTerrainEngin(engin) {
+  currentVerifEngin = engin;
+  document.getElementById("terrainEngins")?.classList.add("hidden");
+  document.getElementById("terrainVerif")?.classList.remove("hidden");
+  const title = document.getElementById("verifTitle");
+  if (title) title.textContent = `Vérification — ${engin}`;
+  const list = db.items.filter(i => i.engin === engin);
+  const wrap = document.getElementById("verifItems");
+  if (!wrap) return;
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty-state"><strong>Aucun matériel sur ${engin}</strong></div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(item => `
+    <div class="item-row">
+      <strong>${item.name}</strong>
+      <div class="item-meta">${item.zone} • ${item.freq} • Dernière vérif : ${formatDate(item.lastCheck)}</div>
+    </div>
+  `).join("");
+}
+
+function closeVerif() {
+  currentVerifEngin = "";
+  document.getElementById("terrainVerif")?.classList.add("hidden");
+  document.getElementById("terrainEngins")?.classList.remove("hidden");
+}
 
 // Chargement initial depuis Google Sheets si configuré
 document.addEventListener("DOMContentLoaded", () => {
