@@ -383,7 +383,7 @@
     <div style="min-width:0;">
       <h1>Nouvion-sur-Meuse</h1>
       <div class="header-sub">
-        <span class="mode-pill" id="modePill">Terrain</span>
+        <span class="mode-pill" id="modePill">Caserne</span>
         <span class="sync-pill" id="syncPill">Local</span>
       </div>
     </div>
@@ -1225,7 +1225,7 @@ async function compressPhoto(fileInput, maxSide = 520, quality = 0.52, maxChars 
             </div>
             <div class="item-meta">Dernière vérif : ${formatDate(item.lastCheck)}</div>
           </div>
-          ${item.photo ? `<img src="${normalizePhotoUrl(item.photo)}" class="item-photo" style="cursor:pointer;" alt="${item.name}" onclick='openPhotoModal(${JSON.stringify(item.photo)}, ${JSON.stringify(item.name)})' onerror="this.outerHTML='<button class=\\'btn btn-secondary btn-sm\\' onclick=\\'window.open(${JSON.stringify(item.photo)},\\'_blank\\')\\'>Voir photo</button>'">` : ""}
+          ${item.photo ? `<img src="${normalizePhotoUrl(item.photo)}" class="item-photo" style="cursor:pointer;" alt="${item.name}" onclick='openPhotoModal(${JSON.stringify(item.photo)}, ${JSON.stringify(item.name)})' onerror="this.style.display='none'">` : ""}
         </div>
         <div class="row-actions">
           <button class="btn btn-secondary btn-sm" onclick="deleteItem('${item.id}')">Retirer</button>
@@ -1264,7 +1264,7 @@ async function compressPhoto(fileInput, maxSide = 520, quality = 0.52, maxChars 
               <div class="item-meta">${a.engin} • ${a.zone} • ${a.source} • ${formatDate(a.date)} (${a.agent})</div>
               <p style="margin:6px 0 0;font-size:0.9rem;">${a.comment}</p>
             </div>
-            ${a.photo ? `<img src="${normalizePhotoUrl(a.photo)}" class="item-photo" style="cursor:pointer;" alt="Photo anomalie" onclick='openPhotoModal(${JSON.stringify(a.photo)}, ${JSON.stringify(a.itemName)})' onerror="this.outerHTML='<button class=\\'btn btn-secondary btn-sm\\' onclick=\\'window.open(${JSON.stringify(a.photo)},\\'_blank\\')\\'>Voir photo</button>'">` : ""}
+            ${a.photo ? `<img src="${normalizePhotoUrl(a.photo)}" class="item-photo" style="cursor:pointer;" alt="Photo anomalie" onclick='openPhotoModal(${JSON.stringify(a.photo)}, ${JSON.stringify(a.itemName)})' onerror="this.style.display='none'">` : ""}
           </div>
           <div class="row-actions">
             <button class="btn btn-sm btn-secondary" onclick="setAnomStatus('${a.id}','À faire')">À faire</button>
