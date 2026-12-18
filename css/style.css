@@ -555,3 +555,22 @@ main[data-engin*="vpa"] {
 #terrainVerif[data-engin*="vsav"] { border-color: #2563eb; border-top: 4px solid #1d4ed8; }
 #terrainVerif[data-engin*="vtu"] { border-color: #16a34a; border-top: 4px solid #15803d; }
 #terrainVerif[data-engin*="vpa"] { border-color: #ca8a04; border-top: 4px solid #475569; }
+/* Override final : fond & boutons engins */
+body[data-engin*="fpt"] { background: radial-gradient(circle at top, rgba(234, 88, 12, 0.28), transparent 55%), var(--bg) !important; }
+body[data-engin*="vsav"] { background: radial-gradient(circle at top, rgba(37, 99, 235, 0.28), transparent 55%), var(--bg) !important; }
+body[data-engin*="vtu"] { background: radial-gradient(circle at top, rgba(22, 163, 74, 0.26), transparent 55%), var(--bg) !important; }
+body[data-engin*="vpa"] { background: radial-gradient(circle at top, rgba(234, 179, 8, 0.28), transparent 55%), var(--bg) !important; }
+
+#enginsList .btn.engin-choice[data-engin*="fpt"] { background: linear-gradient(135deg, #fee2e2, #ffedd5) !important; border-color: #ea580c !important; color: #7c2d12 !important; }
+#enginsList .btn.engin-choice[data-engin*="vsav"] { background: linear-gradient(135deg, #dbeafe, #e0f2fe) !important; border-color: #2563eb !important; color: #1e3a8a !important; }
+#enginsList .btn.engin-choice[data-engin*="vtu"] { background: linear-gradient(135deg, #dcfce7, #ecfdf5) !important; border-color: #16a34a !important; color: #14532d !important; }
+#enginsList .btn.engin-choice[data-engin*="vpa"] { background: linear-gradient(135deg, #fef9c3, #f1f5f9) !important; border-color: #ca8a04 !important; color: #334155 !important; }/* Override final : fond & boutons engins */
+body[data-engin*="fpt"] { background: radial-gradient(circle at top, rgba(234, 88, 12, 0.28), transparent 55%), var(--bg) !important; }
+body[data-engin*="vsav"] { background: radial-gradient(circle at top, rgba(37, 99, 235, 0.28), transparent 55%), var(--bg) !important; }
+body[data-engin*="vtu"] { background: radial-gradient(circle at top, rgba(22, 163, 74, 0.26), transparent 55%), var(--bg) !important; }
+body[data-engin*="vpa"] { background: radial-gradient(circle at top, rgba(234, 179, 8, 0.28), transparent 55%), var(--bg) !important; }
+
+#enginsList .btn.engin-choice[data-engin*="fpt"] { background: linear-gradient(135deg, #fee2e2, #ffedd5) !important; border-color: #ea580c !important; color: #7c2d12 !important; }
+#enginsList .btn.engin-choice[data-engin*="vsav"] { background: linear-gradient(135deg, #dbeafe, #e0f2fe) !important; border-color: #2563eb !important; color: #1e3a8a !important; }
+#enginsList .btn.engin-choice[data-engin*="vtu"] { background: linear-gradient(135deg, #dcfce7, #ecfdf5) !important; border-color: #16a34a !important; color: #14532d !important; }
+#enginsList .btn.engin-choice[data-engin*="vpa"] { background: linear-gradient(135deg, #fef9c3, #f1f5f9) !important; border-color: #ca8a04 !important; color: #334155 !important; }
