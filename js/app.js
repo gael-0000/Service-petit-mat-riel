@@ -741,6 +741,16 @@ function closeVerif() {
   document.getElementById("terrainVerif")?.classList.add("hidden");
   document.getElementById("terrainEngins")?.classList.remove("hidden");
 }
+function applyEnginTheme(engin) {
+  const slug = String(engin || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
+  const target = document.getElementById("terrainVerif") || document.querySelector("main.container");
+  if (!target) return;
+  if (slug) target.dataset.engin = slug;
+  else delete target.dataset.engin;
+}
 
 // Chargement initial depuis Google Sheets si configuré
 document.addEventListener("DOMContentLoaded", () => {
