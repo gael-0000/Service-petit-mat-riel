@@ -714,29 +714,38 @@
     }
   }
 
-  async function pushToCloud(showToast) {
-    if (!SHEET_API_URL) return;
-    setSyncStatus("Envoi...");
-    try {
-      const cleanPayload = {
-        adminPin: String(db.adminPin || "1234"),
-        items: (db.items || []).map(i => ({ ...i, photo: "" })),
-        checks: db.checks || [],
-        anomalies: (db.anomalies || []).map(a => ({ ...a, photo: "" }))
-      };
-      await fetch(SHEET_API_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(cleanPayload)
-      });
-      setSyncStatus("Sheets OK");
-      if (showToast) toast("Envoyé vers Google Sheets");
-    } catch {
-      setSyncStatus("En attente");
-      if (showToast) toast("Erreur d'envoi Sheets");
-    }
+async function pushToCloud(showToast) {
+  if (!SHEET_API_URL) return;
+  setSyncStatus("Envoi...");
+  try {
+    const isSafePhoto = (p) => {
+      if (!p) return "";
+      const s = String(p);
+      if (s.startsWith("http://") || s.startsWith("https://")) return s;
+      return s.length <= 180000 ? s : "";
+    };
+
+    const payload = {
+      adminPin: String(db.adminPin || "1234"),
+      items: (db.items || []).map(i => ({ ...i, photo: isSafePhoto(i.photo) })),
+      checks: db.checks || [],
+      anomalies: (db.anomalies || []).map(a => ({ ...a, photo: isSafePhoto(a.photo) }))
+    };
+
+    await fetch(SHEET_API_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+
+    setSyncStatus("Sheets OK");
+    if (showToast) toast("Envoyé vers Sheets & Drive");
+  } catch {
+    setSyncStatus("En attente");
+    if (showToast) toast("Erreur d'envoi Sheets");
   }
+}
 
   function toast(msg) {
     const el = document.getElementById("toast");
