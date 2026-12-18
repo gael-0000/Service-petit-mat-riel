@@ -1,1 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service Petit Matériel — Admin</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Administration</h1>
+    <nav class="actions">
+      <a class="btn" href="index.html">Accueil</a>
+      <a class="btn" href="terrain.html">Terrain</a>
+      <span id="syncPill" class="pill">Local</span>
+      <button type="button" class="btn" onclick="syncFromCloud(true)">Synchro</button>
+    </nav>
+  </header>
 
+  <main class="container">
+    <section id="adminLock" class="card">
+      <h2>Déverrouillage</h2>
+      <div class="row">
+        <input id="adminPinInput" type="password" inputmode="numeric" placeholder="Code PIN">
+        <button type="button" class="btn primary" onclick="unlockAdmin()">Valider</button>
+      </div>
+    </section>
+
+    <section id="adminPanel" class="hidden">
+      <div class="chips" role="tablist">
+        <button type="button" class="chip active" data-tab="dash" onclick="switchAdminTab('dash')">Tableau de bord</button>
+        <button type="button" class="chip" data-tab="items" onclick="switchAdminTab('items')">Matériel</button>
+        <button type="button" class="chip" data-tab="checks" onclick="switchAdminTab('checks')">Historique</button>
+        <button type="button" class="chip" data-tab="anomalies" onclick="switchAdminTab('anomalies')">Anomalies</button>
+        <button type="button" class="chip" data-tab="settings" onclick="switchAdminTab('settings')">Paramètres</button>
+      </div>
+
+      <div id="tab-dash" class="card admin-tab"></div>
+      <div id="tab-items" class="card admin-tab hidden"></div>
+      <div id="tab-checks" class="card admin-tab hidden"></div>
+      <div id="tab-anomalies" class="card admin-tab hidden"></div>
+
+      <div id="tab-settings" class="card admin-tab hidden">
+        <h3>Sécurité</h3>
+        <div class="row">
+          <input id="newPinInput" type="password" inputmode="numeric" placeholder="Nouveau PIN (4 car. min)">
+          <button type="button" class="btn primary" onclick="updatePin()">Mettre à jour le PIN</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
