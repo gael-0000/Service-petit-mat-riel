@@ -42,7 +42,7 @@ const defaultData = {
     }
   }
 
-  async function syncFromCloud(showToast) {
+async function syncFromCloud(showToast) {
     if (!SHEET_API_URL) {
       setSyncStatus("Local");
       if (showToast) toast("Mode local actif (URL Sheets non configurée)");
@@ -55,16 +55,20 @@ const defaultData = {
       if (cloud && Array.isArray(cloud.items)) {
         db = {
           adminPin: String(cloud.adminPin || db.adminPin || "1234"),
+          engins: Array.isArray(cloud.engins) ? cloud.engins : (db.engins || []),
           items: cloud.items.map(i => ({ ...i, expectedQty: Number(i.expectedQty) || 1, lastCheck: i.lastCheck || null })),
           checks: Array.isArray(cloud.checks) ? cloud.checks : [],
           anomalies: Array.isArray(cloud.anomalies) ? cloud.anomalies : []
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
         setSyncStatus("Sheets OK");
+        if (typeof renderEnginsList === "function" && document.getElementById("enginsList")) {
+          renderEnginsList();
+        }
         if (isAdmin) {
           const activeTab = document.querySelector(".chip.active")?.dataset.tab || "dash";
           switchAdminTab(activeTab);
-       } else if (document.getElementById("terrainVerif") && !document.getElementById("terrainVerif").classList.contains("hidden") && currentVerifEngin) {
+        } else if (document.getElementById("terrainVerif") && !document.getElementById("terrainVerif").classList.contains("hidden") && currentVerifEngin) {
           renderVerifItems();
         }
         if (showToast) toast("Données synchronisées");
