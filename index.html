@@ -718,7 +718,6 @@
     if (!SHEET_API_URL) return;
     setSyncStatus("Envoi...");
     try {
-      // On n'envoie pas les photos base64 volumineuses vers Google Sheets pour éviter la limite de taille de cellule
       const cleanPayload = {
         adminPin: String(db.adminPin || "1234"),
         items: (db.items || []).map(i => ({ ...i, photo: "" })),
@@ -761,31 +760,56 @@
     return item.type === "pression" || /\bari\b/i.test(item.name || "");
   }
 
-  function fileToDataURL(fileInput) {
-    return new Promise((resolve) => {
-      const file = fileInput && fileInput.files && fileInput.files[0];
-      if (!file) return resolve("");
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          const max = 800;
-          let w = img.width, h = img.height;
-          if (w > max || h > max) {
-            if (w > h) { h = Math.round(h * max / w); w = max; }
-            else { w = Math.round(w * max / h); h = max; }
-          }
-          canvas.width = w; canvas.height = h;
-          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL("image/jpeg", 0.72));
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
+async function compressPhoto(fileInput, maxSide = 520, quality = 0.52, maxChars = 42000) {
+  const file = fileInput && fileInput.files && fileInput.files[0];
+  if (!file) return "";
+
+  const dataUrl = await new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result || "");
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = dataUrl;
+  });
+  if (!img) return "";
+
+  let side = maxSide;
+  let q = quality;
+  let result = "";
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const canvas = document.createElement("canvas");
+    let w = img.width;
+    let h = img.height;
+    if (w > side || h > side) {
+      if (w > h) {
+        h = Math.round((h * side) / w);
+        w = side;
+      } else {
+        w = Math.round((w * side) / h);
+        h = side;
+      }
+    }
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+    result = canvas.toDataURL("image/jpeg", q);
+
+    if (result.length <= maxChars) break;
+    side = Math.round(side * 0.78);
+    q = Math.max(0.28, q - 0.08);
   }
 
+  const approxKo = Math.round((result.length * 0.75) / 1024);
+  toast(`Photo compressée (~${approxKo} Ko)`);
+  return result;
+}
   // ---- Navigation Mode Terrain / Admin ----
   document.getElementById("modeToggleBtn").addEventListener("click", () => {
     if (isAdmin) {
@@ -951,7 +975,7 @@
 
     if (status === "Anomalie") {
       const comment = (document.getElementById(`com_${itemId}`).value || "").trim() || "Anomalie signalée en vérification";
-      const photo = await fileToDataURL(document.getElementById(`pho_${itemId}`));
+      const photo = await compressPhoto(document.getElementById(`pho_${itemId}`));
       db.anomalies.unshift({
         id: uid(),
         date: now,
@@ -1010,7 +1034,7 @@
       return;
     }
     const found = db.items.find(i => i.id === itemId);
-    const photo = await fileToDataURL(document.getElementById("hvPhoto"));
+    const photo = await compressPhoto(document.getElementById("hvPhoto"));
     db.anomalies.unshift({
       id: uid(),
       date: new Date().toISOString(),
@@ -1086,7 +1110,7 @@
       toast("Nom requis");
       return;
     }
-    const photo = await fileToDataURL(document.getElementById("addPhoto"));
+    const photo = await compressPhoto(document.getElementById("addPhoto"));
     db.items.unshift({
       id: uid(),
       engin,
