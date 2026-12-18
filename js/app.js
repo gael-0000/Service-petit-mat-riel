@@ -721,21 +721,75 @@ function openTerrainEngin(engin) {
   applyEnginTheme(engin);
   document.getElementById("terrainEngins")?.classList.add("hidden");
   document.getElementById("terrainVerif")?.classList.remove("hidden");
+
   const title = document.getElementById("verifTitle");
   if (title) title.textContent = `Vérification — ${engin}`;
-  const list = db.items.filter(i => i.engin === engin);
+
   const wrap = document.getElementById("verifItems");
   if (!wrap) return;
+
+  const list = db.items.filter(i => i.engin === engin);
   if (!list.length) {
-    wrap.innerHTML = `<div class="empty-state"><strong>Aucun matériel sur ${engin}</strong></div>`;
+    wrap.innerHTML = `
+      <div class="empty-state">
+        <strong>Aucun matériel sur ${engin}</strong>
+        <span class="muted">Ajoutez des équipements depuis l'espace Admin.</span>
+      </div>`;
     return;
   }
-  wrap.innerHTML = list.map(item => `
-    <div class="item-row">
-      <strong>${item.name}</strong>
-      <div class="item-meta">${item.zone} • ${item.freq} • Dernière vérif : ${formatDate(item.lastCheck)}</div>
+
+  wrap.innerHTML = `
+    <div class="card" style="margin-bottom:12px;">
+      <label for="verifAgent">Agent / Vérificateur</label>
+      <input id="verifAgent" type="text" placeholder="Ex : Dupont">
     </div>
-  `).join("");
+  ` + list.map(item => {
+    const showPressure = isAriItem(item);
+    const showQty = item.type === "quantite";
+    return `
+      <div class="item-row" id="vcard_${item.id}">
+        <div class="item-head">
+          <div>
+            <strong>${item.name}</strong>
+            <div class="item-meta">
+              ${item.zone} • ${item.freq} • Dernière vérif : ${formatDate(item.lastCheck)}
+              ${showQty ? ` • Attendu : ${item.expectedQty}` : ""}
+            </div>
+          </div>
+          ${item.photo ? `<img src="${normalizePhotoUrl(item.photo)}" class="item-photo" alt="${item.name}">` : ""}
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="res_${item.id}">État</label>
+            <select id="res_${item.id}" onchange="toggleAnomBox('${item.id}')">
+              <option value="OK">OK (présent / conforme)</option>
+              <option value="Anomalie">Anomalie / Absent</option>
+            </select>
+          </div>
+          ${showPressure ? `
+          <div>
+            <label for="bar_${item.id}">Pression (bars) — ARI</label>
+            <input type="number" id="bar_${item.id}" placeholder="Ex : 300" min="0" max="400">
+          </div>` : ""}
+          ${showQty ? `
+          <div>
+            <label for="qty_${item.id}">Quantité constatée</label>
+            <input type="number" id="qty_${item.id}" value="${item.expectedQty}" min="0">
+          </div>` : ""}
+        </div>
+
+        <div id="anomBox_${item.id}" class="hidden">
+          <label for="com_${item.id}">Motif de l'anomalie</label>
+          <textarea id="com_${item.id}" placeholder="Matériel absent, périmé, dégradé..."></textarea>
+          <label for="pho_${item.id}">Photo (optionnel)</label>
+          <input type="file" id="pho_${item.id}" accept="image/*" capture="environment">
+        </div>
+
+        <button type="button" class="btn btn-ok btn-block btn-sm" onclick="saveVerif('${item.id}')">Valider</button>
+      </div>
+    `;
+  }).join("");
 }
 
 function closeVerif() {
