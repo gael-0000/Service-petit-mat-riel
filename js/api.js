@@ -91,11 +91,12 @@ async function pushToCloud(showToast) {
     };
 
     const payload = {
-      adminPin: String(db.adminPin || "1234"),
-      items: (db.items || []).map(i => ({ ...i, photo: isSafePhoto(i.photo) })),
-      checks: db.checks || [],
-      anomalies: (db.anomalies || []).map(a => ({ ...a, photo: isSafePhoto(a.photo) }))
-    };
+  adminPin: String(db.adminPin || "1234"),
+  engins: Array.isArray(db.engins) ? db.engins : [],
+  items: (db.items || []).map(i => ({ ...i, photo: isSafePhoto(i.photo) })),
+  checks: db.checks || [],
+  anomalies: (db.anomalies || []).map(a => ({ ...a, photo: isSafePhoto(a.photo) }))
+};
 
     await fetch(SHEET_API_URL, {
       method: "POST",
