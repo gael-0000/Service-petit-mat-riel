@@ -3,31 +3,41 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Service Petit Matériel — Admin</title>
+  <title>Nouvion-sur-Meuse — Administration</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="topbar">
-    <h1>Administration</h1>
+    <div class="brand">
+      <div class="brand-logo-wrap">
+        <span class="brand-fallback">SP</span>
+      </div>
+      <div>
+        <h1>Nouvion-sur-Meuse</h1>
+        <div class="header-sub">
+          <span class="mode-pill">ADMIN</span>
+          <span id="syncPill" class="pill">Local</span>
+        </div>
+      </div>
+    </div>
+
     <nav class="actions">
-      <a class="btn" href="index.html">Accueil</a>
-      <a class="btn" href="terrain.html">Terrain</a>
-      <span id="syncPill" class="pill">Local</span>
-      <button type="button" class="btn" onclick="syncFromCloud(true)">Synchro</button>
+      <a class="btn btn-sm" href="index.html">Accueil</a>
     </nav>
   </header>
 
   <main class="container">
+    <div id="anomAlertBanner" class="hidden"></div>
+
     <section id="adminLock" class="card">
       <h2>Déverrouillage</h2>
       <div class="row">
         <input id="adminPinInput" type="password" inputmode="numeric" placeholder="Code PIN">
         <button type="button" class="btn primary" onclick="unlockAdmin()">Valider</button>
-        
       </div>
     </section>
 
-   <section id="adminPanel" class="hidden">
+    <section id="adminPanel" class="hidden">
       <div class="chips" role="tablist">
         <button type="button" class="chip active" data-tab="dash" onclick="switchAdminTab('dash')">Tableau de bord</button>
         <button type="button" class="chip" data-tab="inv" onclick="switchAdminTab('inv')">Matériel</button>
@@ -128,8 +138,9 @@
       </div>
 
       <div id="adminSave" class="card admin-tab hidden">
-        <h3>Sauvegardes &amp; Exports</h3>
+        <h3>Synchronisation &amp; Sauvegardes</h3>
         <div class="row">
+          <button type="button" class="btn btn-primary" onclick="syncFromCloud(true)">Forcer la synchro Sheets</button>
           <button type="button" class="btn" onclick="exportJSON()">Export JSON</button>
           <button type="button" class="btn" onclick="exportCSV()">Export CSV</button>
           <label class="btn">
@@ -146,6 +157,19 @@
       </div>
     </section>
   </main>
+
+  <div id="photoModal" class="modal hidden" onclick="closePhotoModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <strong id="photoModalTitle">Photo</strong>
+        <button type="button" class="btn btn-sm" onclick="closePhotoModal()">✕</button>
+      </div>
+      <img id="photoModalImg" src="" alt="Aperçu photo">
+      <div class="modal-foot">
+        <a id="photoModalLink" href="#" target="_blank" rel="noopener" class="btn btn-sm">Ouvrir l'original</a>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
