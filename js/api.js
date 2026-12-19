@@ -62,6 +62,7 @@ async function syncFromCloud(showToast) {
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
         setSyncStatus("Sheets OK");
+        if (typeof renderAnomalyAlertBanner === "function") renderAnomalyAlertBanner();if (typeof renderAnomalyAlertBanner === "function") renderAnomalyAlertBanner();
         if (typeof renderEnginsList === "function" && document.getElementById("enginsList")) {
           renderEnginsList();
         }
