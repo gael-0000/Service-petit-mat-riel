@@ -368,7 +368,7 @@ function switchAdminTab(tab) {
 }
 
 function getOpenAnomaliesCount() {
-  return (db.anomalies || []).filter(a => a.status !== "Géré").length;
+  return (db.anomalies || []).filter(a => a.status === "À faire").length;
 }
 
 function renderAnomalyAlertBanner() {
