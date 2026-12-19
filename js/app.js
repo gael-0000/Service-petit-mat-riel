@@ -352,6 +352,7 @@ async function submitHorsVerif() {
 
 // ---- Espace Admin ----
 function switchAdminTab(tab) {
+  renderAnomalyAlertBanner();
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
   ["dash", "inv", "anom", "hist", "engins", "save"].forEach(t => {
     document.getElementById("admin" + t.charAt(0).toUpperCase() + t.slice(1))?.classList.toggle("hidden", t !== tab);
@@ -366,8 +367,33 @@ function switchAdminTab(tab) {
   if (tab === "engins") renderAdminEngins();
 }
 
+function getOpenAnomaliesCount() {
+  return (db.anomalies || []).filter(a => a.status !== "Géré").length;
+}
+
+function renderAnomalyAlertBanner() {
+  const wrap = document.getElementById("anomAlertBanner");
+  if (!wrap) return;
+  const count = getOpenAnomaliesCount();
+  if (!count) {
+    wrap.classList.add("hidden");
+    wrap.innerHTML = "";
+    return;
+  }
+  wrap.classList.remove("hidden");
+  wrap.innerHTML = `
+    <div class="alert-banner">
+      <div>
+        <strong>⚠️ ${count} anomalie(s) à traiter</strong>
+        <div class="muted">Des équipements nécessitent un suivi ou une action.</div>
+      </div>
+      <button type="button" class="btn btn-red btn-sm" onclick="switchAdminTab('anom')">Voir les anomalies</button>
+    </div>
+  `;
+}
 
 function renderAdminDash() {
+  renderAnomalyAlertBanner();
   const statsEl = document.getElementById("adminStats");
   const sumEl = document.getElementById("adminEnginSummary");
   const openAnom = db.anomalies.filter(a => a.status !== "Géré").length;
@@ -492,9 +518,22 @@ function renderAdminInventory() {
 function setAnomStatus(id, status) {
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
+  const noteInput = document.getElementById(`anomNote_${id}`);
+  if (noteInput) a.adminNote = noteInput.value.trim();
   a.status = status;
   saveDB();
+  toast(`Statut : ${status}`);
   renderAdminAnomalies();
+  renderAnomalyAlertBanner();
+}
+
+function saveAnomNote(id) {
+  const a = db.anomalies.find(x => x.id === id);
+  if (!a) return;
+  const noteInput = document.getElementById(`anomNote_${id}`);
+  a.adminNote = noteInput ? noteInput.value.trim() : "";
+  saveDB();
+  toast("Note de suivi enregistrée");
 }
 
 function renderAdminAnomalies() {
@@ -522,10 +561,16 @@ function renderAdminAnomalies() {
           </div>
           ${a.photo ? `<img src="${normalizePhotoUrl(a.photo)}" class="item-photo" style="cursor:pointer;" alt="Photo anomalie" onclick='openPhotoModal(${JSON.stringify(a.photo)}, ${JSON.stringify(a.itemName)})' onerror="this.style.display='none'">` : ""}
         </div>
-        <div class="row-actions">
-          <button class="btn btn-sm btn-secondary" onclick="setAnomStatus('${a.id}','À faire')">À faire</button>
-          <button class="btn btn-sm btn-secondary" onclick="setAnomStatus('${a.id}','En cours')">En cours</button>
-          <button class="btn btn-sm btn-ok" onclick="setAnomStatus('${a.id}','Géré')">Géré</button>
+
+        <div class="anom-followup">
+          <label for="anomNote_${a.id}">Suivi / action effectuée (optionnel)</label>
+          <textarea id="anomNote_${a.id}" placeholder="Ex : commande passée, pièce remplacée, attente atelier...">${a.adminNote || ""}</textarea>
+          <div class="row-actions anom-status-actions">
+            <button type="button" class="btn btn-red anom-status-btn ${a.status === "À faire" ? "is-selected" : ""}" onclick="setAnomStatus('${a.id}','À faire')">À faire</button>
+            <button type="button" class="btn btn-secondary anom-status-btn ${a.status === "En cours" ? "is-selected" : ""}" onclick="setAnomStatus('${a.id}','En cours')">En cours</button>
+            <button type="button" class="btn btn-ok anom-status-btn ${a.status === "Géré" ? "is-selected" : ""}" onclick="setAnomStatus('${a.id}','Géré')">Géré</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveAnomNote('${a.id}')">Enregistrer la note</button>
+          </div>
         </div>
       </div>
     `;
@@ -794,6 +839,7 @@ function openTerrainEngin(engin) {
 
 function closeVerif() {
   currentVerifEngin = "";
+  applyEnginTheme("");
   document.getElementById("terrainVerif")?.classList.add("hidden");
   document.getElementById("terrainEngins")?.classList.remove("hidden");
 }
