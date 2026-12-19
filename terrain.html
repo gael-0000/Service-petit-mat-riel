@@ -3,17 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Service Petit Matériel — Terrain</title>
+  <title>Nouvion-sur-Meuse — Terrain</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="topbar">
-    <h1>Terrain</h1>
+    <div class="brand">
+      <div class="brand-logo-wrap">
+        <span class="brand-fallback">SP</span>
+      </div>
+      <div>
+        <h1>Nouvion-sur-Meuse</h1>
+        <div class="header-sub">
+          <span class="mode-pill">TERRAIN</span>
+          <span id="syncPill" class="pill">Local</span>
+        </div>
+      </div>
+    </div>
+
     <nav class="actions">
-      <a class="btn" href="index.html">Accueil</a>
-      <a class="btn" href="admin.html">Admin</a>
-      <span id="syncPill" class="pill">Local</span>
-      <button type="button" class="btn" onclick="syncFromCloud(true)">Synchro</button>
+      <a class="btn btn-sm" href="index.html">Accueil</a>
     </nav>
   </header>
 
