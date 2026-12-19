@@ -8,21 +8,42 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>Service Petit Matériel</h1>
+    <div class="brand">
+      <div class="brand-logo-wrap">
+        <span class="brand-fallback">SP</span>
+      </div>
+      <div>
+        <h1>Nouvion-sur-Meuse</h1>
+        <div class="header-sub">
+          <span class="mode-pill">CASERNE</span>
+          <span id="syncPill" class="pill">Local</span>
+        </div>
+      </div>
+    </div>
+
     <div class="actions">
-      <span id="syncPill" class="pill">Local</span>
-      <button type="button" class="btn" onclick="syncFromCloud(true)">Synchroniser</button>
+      <a class="btn btn-sm" href="admin.html">🔒 Admin</a>
     </div>
   </header>
 
   <main class="container">
-    <section class="card">
-      <h2>Accès rapide</h2>
-      <div class="grid">
-        <a class="btn primary" href="terrain.html">Mode Terrain (Vérifications)</a>
-        <a class="btn" href="admin.html">Mode Admin (Gestion &amp; PIN)</a>
-      </div>
-    </section>
+    <div class="home-actions">
+      <a class="home-card" href="terrain.html">
+        <div class="home-icon">✅</div>
+        <div>
+          <strong>Vérification</strong>
+          <span>Contrôle des véhicules</span>
+        </div>
+      </a>
+
+      <a class="home-card alert" href="terrain.html?mode=alerte">
+        <div class="home-icon">⚠️</div>
+        <div>
+          <strong>Signaler un problème</strong>
+          <span>Remonter un défaut ou un manque</span>
+        </div>
+      </a>
+    </div>
   </main>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
