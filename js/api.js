@@ -155,7 +155,13 @@ function getEnginsList() {
 }
 
 function isAriItem(item) { return item.type === "pression" || /\bari\b/i.test(item.name || ""); }
+
 function isHospitalEligible(item) { return /\b(atelle|attelle|mid)\b/i.test(`${item.name || ""} ${item.zone || ""}`); }
+
+function isHospitalSupport(engin) {
+  const e = String(engin || "").trim().toLowerCase();
+  return e === "vsav" || e === "lot iups" || e === "iups";
+}
 
 function normalizePhotoUrl(url) {
   if (!url) return "";
