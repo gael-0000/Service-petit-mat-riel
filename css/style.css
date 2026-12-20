@@ -197,8 +197,10 @@ body[data-engin*="fpt"] { background: #fff1f2 !important; }
 body[data-engin*="vsav"] { background: #eff6ff !important; }
 body[data-engin*="vtu"] { background: #f0fdf4 !important; }
 body[data-engin*="vpa"] { background: #fefce8 !important; }
+body[data-engin*="vl"] { background: #f5f3ff !important; }
 
 #enginsList .btn.engin-choice[data-engin*="fpt"] { background: linear-gradient(135deg, #fee2e2, #ffedd5) !important; border-color: #ea580c !important; color: #7c2d12 !important; }
 #enginsList .btn.engin-choice[data-engin*="vsav"] { background: linear-gradient(135deg, #dbeafe, #e0f2fe) !important; border-color: #2563eb !important; color: #1e3a8a !important; }
 #enginsList .btn.engin-choice[data-engin*="vtu"] { background: linear-gradient(135deg, #dcfce7, #ecfdf5) !important; border-color: #16a34a !important; color: #14532d !important; }
 #enginsList .btn.engin-choice[data-engin*="vpa"] { background: linear-gradient(135deg, #fef9c3, #f1f5f9) !important; border-color: #ca8a04 !important; color: #334155 !important; }
+#enginsList .btn.engin-choice[data-engin*="vl"] {background: linear-gradient(135deg, #ede9fe, #f3e8ff) !important;border-color: #8b5cf6 !important;color: #4c1d95 !important;}
