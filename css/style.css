@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Nouvion-sur-Meuse — Feuille de styles unifiée
-   ========================================================================== */
+/* Nouvion-sur-Meuse — Feuille de styles unifiée */
 
 :root {
   --primary: #0284c7;
@@ -37,7 +35,7 @@ body {
   overflow-x: hidden;
 }
 
-/* --- En-tête & navigation --- */
+/* En-tête & navigation */
 .topbar, header {
   background: linear-gradient(90deg, #0b2239 0%, #0f4c81 58%, #0284c7 100%);
   color: #fff;
@@ -75,7 +73,7 @@ body {
 .mode-pill { background: #facc15; color: var(--accent); font-weight: 900; border-radius: 6px; padding: 1px 6px; font-size: 0.66rem; text-transform: uppercase; }
 .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(255, 255, 255, 0.18); color: #fff; }
 
-/* --- Mise en page & cartes --- */
+/* Mise en page & cartes */
 .container { max-width: 780px; margin: 0 auto; padding: 14px; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .card > .row:first-child { justify-content: space-between; margin-bottom: 10px; }
@@ -110,7 +108,7 @@ body {
 .muted { color: var(--muted); font-size: 0.84rem; }
 .hidden { display: none !important; }
 
-/* --- Accueil --- */
+/* Accueil */
 .home-actions { display: grid; gap: 14px; margin-top: 6px; }
 .home-card {
   display: flex; align-items: center; gap: 14px; background: #fff;
@@ -124,7 +122,7 @@ body {
 .home-card strong { display: block; font-size: 1.08rem; font-weight: 800; }
 .home-card span { display: block; font-size: 0.88rem; color: #475569; margin-top: 2px; }
 
-/* --- Boutons, champs & badges --- */
+/* Boutons, champs & badges */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: none; border-radius: 10px; padding: 10px 14px; font-size: 0.9rem;
@@ -159,7 +157,7 @@ textarea { min-height: 72px; resize: vertical; }
 .badge-bad { background: var(--bad-bg); color: var(--bad); }
 .badge-blue { background: var(--blue-bg); color: var(--blue); }
 
-/* --- Listes, suivi terrain & alertes --- */
+/* Listes, suivi terrain & alertes */
 .item-row { border: 1px solid var(--border); border-radius: 11px; padding: 12px; margin-bottom: 10px; background: #fff; }
 .item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
 .item-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
@@ -179,7 +177,7 @@ textarea { min-height: 72px; resize: vertical; }
 .vehicule-card { border-left: 5px solid var(--primary); margin-bottom: 12px; }
 .hospital-card { border-left: 5px solid var(--blue); margin-bottom: 12px; }
 
-/* --- Modale photo au premier plan & toast --- */
+/* Modale photo au premier plan & toast */
 .modal {
   position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.78);
   backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -193,7 +191,7 @@ textarea { min-height: 72px; resize: vertical; }
 
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; z-index: 10000; }
 
-/* --- Ambiances par engin --- */
+/* Ambiances par engin */
 .btn.engin-choice { padding: 16px 18px; font-size: 1rem; border: 1px solid var(--border); border-left-width: 6px; }
 body[data-engin*="fpt"] { background: #fff1f2 !important; }
 body[data-engin*="vsav"] { background: #eff6ff !important; }
@@ -201,4 +199,6 @@ body[data-engin*="vtu"] { background: #f0fdf4 !important; }
 body[data-engin*="vpa"] { background: #fefce8 !important; }
 
 #enginsList .btn.engin-choice[data-engin*="fpt"] { background: linear-gradient(135deg, #fee2e2, #ffedd5) !important; border-color: #ea580c !important; color: #7c2d12 !important; }
-#enginsList .btn.engin-choice[data-engin*="vsav"] { background: linear-gradient(135deg, #dbeafe, #e0f2fe) !important; border-color: #2563eb !important; color: #1e3a8a
+#enginsList .btn.engin-choice[data-engin*="vsav"] { background: linear-gradient(135deg, #dbeafe, #e0f2fe) !important; border-color: #2563eb !important; color: #1e3a8a !important; }
+#enginsList .btn.engin-choice[data-engin*="vtu"] { background: linear-gradient(135deg, #dcfce7, #ecfdf5) !important; border-color: #16a34a !important; color: #14532d !important; }
+#enginsList .btn.engin-choice[data-engin*="vpa"] { background: linear-gradient(135deg, #fef9c3, #f1f5f9) !important; border-color: #ca8a04 !important; color: #334155 !important; }
