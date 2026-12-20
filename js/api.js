@@ -250,9 +250,10 @@ async function syncFromCloud(showToast) {
       }
       if (showToast) toast("Données synchronisées");
     }
-  } catch {
+  } catch (err) {
+    console.error("syncFromCloud error:", err);
     updateSyncBadge("Hors ligne");
-    if (showToast) toast("Impossible de joindre Google Sheets");
+    if (showToast) toast("Erreur synchro : " + (err?.message || "réseau"));
   }
 }
 
