@@ -244,8 +244,8 @@ function openTerrainEngin(engin) {
       <div class="grid-2">
         <div><label for="vehCarburant">Carburant</label><select id="vehCarburant"><option>Plein (4/4)</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Réserve</option></select></div>
         <div><label for="vehNiveaux">Niveaux</label><select id="vehNiveaux"><option>OK</option><option>À compléter</option><option>Anomalie</option></select></div>
-        <div><label for="vehEclairage">Éclairage (phares, clignotants, warning)</label><select id="vehEclairage"><option>OK</option><option value="Défaut">Défaut constaté</option></select></div>
-        <div><label for="vehGyro">Gyrophares &amp; 2-tons</label><select id="vehGyro"><option>OK</option><option value="Défaut">Défaut constaté</option></select></div>
+        <div><label for="vehEclairage">Éclairage (phares, clignotants)</label><select id="vehEclairage"><option>OK</option><option value="Défaut">Défaut constaté</option></select></div>
+        <div><label for="vehGyro">Gyrophares/2-tons</label><select id="vehGyro"><option>OK</option><option value="Défaut">Défaut constaté</option></select></div>
       </div>
       <label for="vehComment">Remarque véhicule (optionnel)</label>
       <textarea id="vehComment" placeholder="Ampoule, appoint, bruit..."></textarea>
