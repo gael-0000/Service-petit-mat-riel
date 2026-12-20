@@ -90,14 +90,15 @@ function openHospitalFlow() {
   const sec = document.getElementById("hospitalSection");
   if (!sec) return;
   sec.classList.remove("hidden");
+  renderHospitalBoard();
+}function openHospitalFlow() {
+  document.getElementById("terrainEngins")?.classList.add("hidden");
+  document.getElementById("terrainVerif")?.classList.add("hidden");
+  document.getElementById("anomalyModal")?.classList.add("hidden");
 
-  const sel = document.getElementById("hospitalEnginFilter");
-  if (sel) {
-    const prev = sel.value || "ALL";
-    sel.innerHTML = `<option value="ALL">Tous les engins</option>` +
-      getEnginsList().map(e => `<option value="${e}">${e}</option>`).join("");
-    sel.value = prev;
-  }
+  const sec = document.getElementById("hospitalSection");
+  if (!sec) return;
+  sec.classList.remove("hidden");
   renderHospitalBoard();
 }
 
@@ -109,11 +110,10 @@ function closeHospitalFlow() {
 function renderHospitalBoard() {
   const wrap = document.getElementById("hospitalBoardList");
   if (!wrap) return;
-  const enginFilter = document.getElementById("hospitalEnginFilter")?.value || "ALL";
-  const list = db.items.filter(i => isHospitalEligible(i) && (enginFilter === "ALL" || i.engin === enginFilter));
+  const list = db.items.filter(i => isHospitalEligible(i) && isHospitalSupport(i.engin));
 
   if (!list.length) {
-    wrap.innerHTML = `<div class="empty-state"><strong>Aucune attelle ou MID</strong><span class="muted">Ajoutez-en depuis l'Admin.</span></div>`;
+    wrap.innerHTML = `<div class="empty-state"><strong>Aucune attelle ou MID</strong><span class="muted">Vérifiez les affectations VSAV / Lot IUPS dans l'Admin.</span></div>`;
     return;
   }
 
