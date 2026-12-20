@@ -9,9 +9,7 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-logo-wrap">
-        <span class="brand-fallback">SP</span>
-      </div>
+      <div class="brand-logo-wrap"><span class="brand-fallback">SP</span></div>
       <div>
         <h1>Nouvion-sur-Meuse</h1>
         <div class="header-sub">
@@ -20,10 +18,7 @@
         </div>
       </div>
     </div>
-
-    <nav class="actions">
-      <a class="btn btn-sm" href="index.html">Accueil</a>
-    </nav>
+    <nav class="actions"><a class="btn btn-sm" href="index.html">Accueil</a></nav>
   </header>
 
   <main class="container">
@@ -42,6 +37,7 @@
         <button type="button" class="chip active" data-tab="dash" onclick="switchAdminTab('dash')">Tableau de bord</button>
         <button type="button" class="chip" data-tab="inv" onclick="switchAdminTab('inv')">Matériel</button>
         <button type="button" class="chip" data-tab="anom" onclick="switchAdminTab('anom')">Anomalies</button>
+        <button type="button" class="chip" data-tab="suivi" onclick="switchAdminTab('suivi')">Suivi</button>
         <button type="button" class="chip" data-tab="hist" onclick="switchAdminTab('hist')">Historique</button>
         <button type="button" class="chip" data-tab="engins" onclick="switchAdminTab('engins')">Engins</button>
         <button type="button" class="chip" data-tab="save" onclick="switchAdminTab('save')">Paramètres</button>
@@ -58,18 +54,9 @@
       <div id="adminInv" class="card admin-tab hidden">
         <h3>Ajouter du matériel</h3>
         <div class="grid-2">
-          <div>
-            <label for="addEngin">Engin</label>
-            <select id="addEngin"></select>
-          </div>
-          <div>
-            <label for="addZone">Zone / Coffre</label>
-            <input id="addZone" type="text" placeholder="Ex : Cabine, Coffre 1">
-          </div>
-          <div>
-            <label for="addName">Nom du matériel</label>
-            <input id="addName" type="text" placeholder="Ex : ARI Dräger n°2" oninput="autoCheckAri()">
-          </div>
+          <div><label for="addEngin">Engin</label><select id="addEngin"></select></div>
+          <div><label for="addZone">Zone / Coffre</label><input id="addZone" type="text" placeholder="Ex : Cabine, Coffre 1"></div>
+          <div><label for="addName">Nom du matériel</label><input id="addName" type="text" placeholder="Ex : ARI Dräger n°2" oninput="autoCheckAri()"></div>
           <div>
             <label for="addType">Type de contrôle</label>
             <select id="addType" onchange="toggleAddTypeFields()">
@@ -78,10 +65,7 @@
               <option value="pression">Pression (bars)</option>
             </select>
           </div>
-          <div id="addQtyWrap" class="hidden">
-            <label for="addQty">Quantité attendue</label>
-            <input id="addQty" type="number" min="1" value="1">
-          </div>
+          <div id="addQtyWrap" class="hidden"><label for="addQty">Quantité attendue</label><input id="addQty" type="number" min="1" value="1"></div>
           <div>
             <label for="addFreq">Fréquence</label>
             <select id="addFreq">
@@ -90,19 +74,13 @@
               <option value="Trimestrielle">Trimestrielle</option>
             </select>
           </div>
-          <div>
-            <label for="addPhoto">Photo (optionnel)</label>
-            <input id="addPhoto" type="file" accept="image/*" capture="environment">
-          </div>
+          <div><label for="addPhoto">Photo (optionnel)</label><input id="addPhoto" type="file" accept="image/*" capture="environment"></div>
         </div>
         <button type="button" class="btn btn-primary" onclick="addItem()">Ajouter à l'inventaire</button>
-
         <hr>
         <h3>Inventaire</h3>
         <div class="row">
-          <select id="invFilterEngin" onchange="renderAdminInventory()">
-            <option value="ALL">Tous les engins</option>
-          </select>
+          <select id="invFilterEngin" onchange="renderAdminInventory()"><option value="ALL">Tous les engins</option></select>
           <input id="invSearchInput" type="search" placeholder="Rechercher..." oninput="renderAdminInventory()">
         </div>
         <div id="adminInvList"></div>
@@ -119,6 +97,17 @@
           </select>
         </div>
         <div id="adminAnomList"></div>
+      </div>
+
+      <div id="adminSuivi" class="card admin-tab hidden">
+        <div class="row">
+          <h3>Suivi matériel</h3>
+          <select id="suiviFilterStatut" onchange="renderAdminSuivi()">
+            <option value="ABSENT">Absents / Hôpital / Atelier</option>
+            <option value="ALL">Tout le matériel</option>
+          </select>
+        </div>
+        <div id="adminSuiviList"></div>
       </div>
 
       <div id="adminHist" class="card admin-tab hidden">
@@ -143,10 +132,7 @@
           <button type="button" class="btn btn-primary" onclick="syncFromCloud(true)">Forcer la synchro Sheets</button>
           <button type="button" class="btn" onclick="exportJSON()">Export JSON</button>
           <button type="button" class="btn" onclick="exportCSV()">Export CSV</button>
-          <label class="btn">
-            Import JSON
-            <input type="file" accept="application/json" class="hidden" onchange="importJSON(event)">
-          </label>
+          <label class="btn">Import JSON<input type="file" accept="application/json" class="hidden" onchange="importJSON(event)"></label>
         </div>
         <hr>
         <h3>Sécurité (PIN Admin)</h3>
@@ -158,7 +144,7 @@
     </section>
   </main>
 
-  <div id="photoModal" class="modal hidden" onclick="closePhotoModal(event)">
+  <div id="photoModal" class="modal hidden" onclick="closePhotoModal()">
     <div class="modal-card" onclick="event.stopPropagation()">
       <div class="modal-head">
         <strong id="photoModalTitle">Photo</strong>
