@@ -27,6 +27,17 @@
       <div id="enginsList" class="grid"></div>
     </section>
 
+    <section id="hospitalSection" class="card hidden">
+      <div class="row">
+        <h2>Prêt / retour — Attelles &amp; MID</h2>
+        <button type="button" class="btn btn-sm" onclick="closeHospitalFlow()">Retour aux engins</button>
+      </div>
+      <select id="hospitalEnginFilter" onchange="renderHospitalBoard()">
+        <option value="ALL">Tous les engins</option>
+      </select>
+      <div id="hospitalBoardList"></div>
+    </section>
+
     <section id="terrainVerif" class="card hidden">
       <div class="row">
         <h2 id="verifTitle">Vérification</h2>
