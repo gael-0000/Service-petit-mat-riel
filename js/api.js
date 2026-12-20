@@ -1,6 +1,4 @@
-// ==========================================================================
 // Données par défaut, persistance locale & synchronisation Google Sheets
-// ==========================================================================
 
 const defaultData = {
   adminPin: "1234",
@@ -19,7 +17,7 @@ let db = loadDB();
 let isAdmin = false;
 let currentVerifEngin = "";
 
-// --- Stockage & synchro ---
+// Stockage & synchro
 function loadDB() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -71,6 +69,9 @@ async function syncFromCloud(showToast) {
       setSyncStatus("Sheets OK");
       if (typeof renderAnomalyAlertBanner === "function") renderAnomalyAlertBanner();
       if (typeof renderEnginsList === "function" && document.getElementById("enginsList")) renderEnginsList();
+      if (document.getElementById("hospitalSection") && !document.getElementById("hospitalSection").classList.contains("hidden")) {
+        renderHospitalBoard();
+      }
       if (isAdmin) {
         const activeTab = document.querySelector(".chip.active")?.dataset.tab || "dash";
         switchAdminTab(activeTab);
@@ -116,7 +117,7 @@ async function pushToCloud(showToast) {
   }
 }
 
-// --- Utilitaires & règles métier ---
+// Utilitaires & règles métier
 function toast(msg) {
   const el = document.getElementById("toast");
   if (!el) return;
