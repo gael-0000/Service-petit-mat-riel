@@ -9,9 +9,7 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-logo-wrap">
-        <span class="brand-fallback">SP</span>
-      </div>
+      <div class="brand-logo-wrap"><span class="brand-fallback">SP</span></div>
       <div>
         <h1>Nouvion-sur-Meuse</h1>
         <div class="header-sub">
@@ -20,10 +18,7 @@
         </div>
       </div>
     </div>
-
-    <nav class="actions">
-      <a class="btn btn-sm" href="index.html">Accueil</a>
-    </nav>
+    <nav class="actions"><a class="btn btn-sm" href="index.html">Accueil</a></nav>
   </header>
 
   <main class="container">
@@ -41,10 +36,26 @@
     </section>
 
     <section id="anomalyModal" class="card hidden">
-      <h3>Déclarer une anomalie</h3>
-      <form id="anomalyForm"></form>
+      <div class="row">
+        <h3>Déclarer une anomalie</h3>
+        <button type="button" class="btn btn-sm" onclick="closeAnomalyModal()">Fermer</button>
+      </div>
+      <form id="anomalyForm" onsubmit="event.preventDefault(); submitHorsVerif();"></form>
     </section>
   </main>
+
+  <div id="photoModal" class="modal hidden" onclick="closePhotoModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <strong id="photoModalTitle">Photo</strong>
+        <button type="button" class="btn btn-sm" onclick="closePhotoModal()">✕</button>
+      </div>
+      <img id="photoModalImg" src="" alt="Aperçu photo">
+      <div class="modal-foot">
+        <a id="photoModalLink" href="#" target="_blank" rel="noopener" class="btn btn-sm">Ouvrir l'original</a>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
