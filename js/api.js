@@ -6,12 +6,13 @@ const QUEUE_KEY = `${STORAGE_KEY}_queue`;
 const CLIENT_ID_KEY = `${STORAGE_KEY}_client_id`;
 
 const defaultData = {
+  lots: [],
   items: [
-    { id: "i1", engin: "FPTGP", zone: "Cabine", name: "ARI Dräger n°1", type: "pression", expectedQty: 1, freq: "Hebdomadaire", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null },
-    { id: "i2", engin: "FPTGP", zone: "Coffre 1", name: "Lance LDV 500", type: "unitaire", expectedQty: 1, freq: "Hebdomadaire", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null },
-    { id: "i3", engin: "VTU", zone: "Lot signalisation", name: "Cônes de Lübeck", type: "quantite", expectedQty: 6, freq: "Mensuelle", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null },
-    { id: "i4", engin: "VSAV", zone: "Pharmacie", name: "Attelle dépression membre supérieur", type: "unitaire", expectedQty: 1, freq: "Hebdomadaire", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null },
-    { id: "i5", engin: "Lot IUPS", zone: "Pharmacie", name: "MID pédiatrique", type: "unitaire", expectedQty: 1, freq: "Hebdomadaire", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null }
+    { id: "i1", engin: "FPTGP", zone: "Cabine", name: "ARI Dräger n°1", type: "pression", expectedQty: 1, freq: "Hebdomadaire", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null, lotId: "" },
+    { id: "i2", engin: "FPTGP", zone: "Coffre 1", name: "Lance LDV 500", type: "unitaire", expectedQty: 1, freq: "Hebdomadaire", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null, lotId: "" },
+    { id: "i3", engin: "VTU", zone: "Lot signalisation", name: "Cônes de Lübeck", type: "quantite", expectedQty: 6, freq: "Mensuelle", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null, lotId: "" },
+    { id: "i4", engin: "VSAV", zone: "Pharmacie", name: "Attelle dépression membre supérieur", type: "unitaire", expectedQty: 1, freq: "Hebdomadaire", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null, lotId: "" },
+    { id: "i5", engin: "Lot IUPS", zone: "Pharmacie", name: "MID pédiatrique", type: "unitaire", expectedQty: 1, freq: "Hebdomadaire", photo: "", lastCheck: null, statut: "Présent", statutNote: "", statutDate: null, lotId: "" }
   ],
   checks: [],
   anomalies: []
@@ -39,6 +40,7 @@ function loadDB() {
     if (!raw) return structuredClone(defaultData);
     const parsed = JSON.parse(raw);
     const clean = { ...structuredClone(defaultData), ...parsed };
+    if (!Array.isArray(clean.lots)) clean.lots = [];
     delete clean.adminPin;
     delete clean.adminPinHash;
     return clean;
@@ -181,7 +183,8 @@ function buildSyncPayload(includeEngins = isAdmin) {
     token: adminToken || "",
     clientId: getClientId(),
     engins: includeEngins && Array.isArray(db.engins) ? db.engins : [],
-    items: (db.items || []).map(i => ({ ...i, photo: isSafePhoto(i.photo) })),
+    lots: includeEngins && Array.isArray(db.lots) ? db.lots : undefined,
+    items: (db.items || []).map(i => ({ ...i, lotId: i.lotId || "", photo: isSafePhoto(i.photo) })),
     checks: db.checks || [],
     anomalies: (db.anomalies || []).map(a => ({ ...a, photo: isSafePhoto(a.photo) }))
   };
@@ -225,11 +228,13 @@ async function syncFromCloud(showToast) {
         lastCheck: i.lastCheck || null,
         statut: i.statut || "Présent",
         statutNote: i.statutNote || "",
-        statutDate: i.statutDate || null
+        statutDate: i.statutDate || null,
+        lotId: String(i.lotId || "").trim()
       }));
 
       db = {
         engins: Array.isArray(cloud.engins) && cloud.engins.length ? cloud.engins : (db.engins || []),
+        lots: Array.isArray(cloud.lots) ? cloud.lots : (db.lots || []),
         items: mergeArraysById(db.items, cloudItems, ["lastCheck", "statutDate"]),
         checks: mergeArraysById(db.checks, Array.isArray(cloud.checks) ? cloud.checks : [], ["date"]),
         anomalies: mergeArraysById(db.anomalies, Array.isArray(cloud.anomalies) ? cloud.anomalies : [], ["date"])
@@ -326,6 +331,30 @@ function getEnginsList() {
       .filter(Boolean);
   }
   return typeof ENGINS !== "undefined" ? ENGINS : [];
+}
+
+function getLotsForEngin(engin) {
+  const target = String(engin || "").trim().toLowerCase();
+  return (Array.isArray(db.lots) ? db.lots : [])
+    .filter(l => String(l.engin || "").trim().toLowerCase() === target);
+}
+
+function getLotStatus(lot) {
+  if (!lot) return { label: "Inconnu", cls: "badge-warn" };
+  if (!isEnginActif(lot.actif)) return { label: "Indisponible", cls: "badge-bad" };
+
+  const items = (db.items || []).filter(i => i.lotId === lot.id);
+  if (!items.length) return { label: "Vide", cls: "badge-warn" };
+
+  const unchecked = items.some(i => !i.lastCheck);
+  if (unchecked) return { label: "À vérifier", cls: "badge-warn" };
+
+  const maxAgeMs = getFreqDays(lot.freq || "Mensuelle") * 24 * 3600 * 1000;
+  const oldestTs = Math.min(...items.map(i => toMs(i.lastCheck)));
+  if (!oldestTs || (Date.now() - oldestTs) > maxAgeMs) {
+    return { label: "En retard", cls: "badge-bad" };
+  }
+  return { label: "À jour", cls: "badge-ok" };
 }
 
 function isAriItem(item) { return item.type === "pression" || /\bari\b/i.test(item.name || ""); }
