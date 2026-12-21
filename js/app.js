@@ -5,6 +5,26 @@
 const AGENT_STORAGE_KEY = `${STORAGE_KEY}_last_agent`;
 const PIN_LOCK_KEY = `${STORAGE_KEY}_pin_lock_until`;
 const PIN_FAIL_KEY = `${STORAGE_KEY}_pin_fails`;
+const ENGIN_COLOR_STORAGE_KEY = `${STORAGE_KEY}_engin_colors_v1`;
+
+const FIXED_ENGIN_COLORS = {
+  fpt: "#dc2626",
+  vsav: "#2563eb",
+  vtu: "#16a34a",
+  vpa: "#eab308",
+  vl: "#7c3aed"
+};
+
+const ENGIN_COLOR_POOL = [
+  "#ea580c",
+  "#0d9488",
+  "#db2777",
+  "#4f46e5",
+  "#65a30d",
+  "#0891b2",
+  "#9333ea",
+  "#475569"
+];
 
 let isSubmitting = false;
 let currentLotFilter = "ALL";
@@ -33,6 +53,64 @@ function renderOverdueBadge(item) {
   return isItemOverdue(item)
     ? `<span class="badge badge-bad">En retard</span>`
     : `<span class="badge badge-ok">À jour</span>`;
+}
+
+// --- Couleurs auto engins (fixes + pool recyclé) ---
+function loadEnginColorsMap() {
+  try {
+    return JSON.parse(localStorage.getItem(ENGIN_COLOR_STORAGE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveEnginColorsMap(map) {
+  localStorage.setItem(ENGIN_COLOR_STORAGE_KEY, JSON.stringify(map));
+}
+
+function getFixedEnginColor(enginName) {
+  const s = enginSlug(enginName);
+  for (const [key, color] of Object.entries(FIXED_ENGIN_COLORS)) {
+    if (s.includes(key)) return color;
+  }
+  return null;
+}
+
+function assignColorForEngin(enginName) {
+  const fixed = getFixedEnginColor(enginName);
+  if (fixed) return fixed;
+
+  const map = loadEnginColorsMap();
+  if (map[enginName]) return map[enginName];
+
+  const used = new Set([
+    ...Object.values(FIXED_ENGIN_COLORS),
+    ...Object.values(map)
+  ]);
+
+  const available = ENGIN_COLOR_POOL.filter(c => !used.has(c));
+  const pool = available.length ? available : ENGIN_COLOR_POOL;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+
+  map[enginName] = picked;
+  saveEnginColorsMap(map);
+  return picked;
+}
+
+function releaseColorForEngin(enginName) {
+  const map = loadEnginColorsMap();
+  if (Object.prototype.hasOwnProperty.call(map, enginName)) {
+    delete map[enginName];
+    saveEnginColorsMap(map);
+  }
+}
+
+function hexToSoftBg(hex) {
+  const clean = (hex || "#0284c7").replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16) || 2;
+  const g = parseInt(clean.slice(2, 4), 16) || 132;
+  const b = parseInt(clean.slice(4, 6), 16) || 199;
+  return `rgba(${r}, ${g}, ${b}, 0.10)`;
 }
 
 // --- 1. Médias & modale photo ---
@@ -110,11 +188,17 @@ function enginSlug(engin) { return String(engin || "").trim().toLowerCase().repl
 
 function applyEnginTheme(engin) {
   const slug = enginSlug(engin);
+  const color = slug ? assignColorForEngin(engin) : "";
   [document.body, document.getElementById("terrainVerif"), document.querySelector("main.container")].forEach((el) => {
     if (!el) return;
     if (slug) el.dataset.engin = slug;
     else delete el.dataset.engin;
   });
+  if (slug && color) {
+    document.body.style.setProperty("--engin-bg", hexToSoftBg(color));
+  } else {
+    document.body.style.removeProperty("--engin-bg");
+  }
 }
 
 function renderEnginsList() {
@@ -122,7 +206,17 @@ function renderEnginsList() {
   if (!wrap) return;
   wrap.innerHTML = getEnginsList().map(e => {
     const safeE = escapeHtml(e);
-    return `<button type="button" class="btn engin-choice" data-engin="${enginSlug(e)}" onclick="openTerrainEngin('${safeE}')">${safeE}</button>`;
+    const slug = enginSlug(e);
+    const color = assignColorForEngin(e);
+    return `
+      <button type="button" class="engin-tile engin-choice" data-engin="${slug}" style="--engin-color: ${color};" onclick="openTerrainEngin('${safeE}')">
+        <div class="engin-tile-media">
+          <img src="assets/engins/${slug}.png" alt="${safeE}" loading="lazy" onerror="this.closest('.engin-tile').classList.add('no-photo'); this.remove();">
+          <span class="engin-tile-placeholder">${safeE}</span>
+        </div>
+        <div class="engin-tile-bar">${safeE}</div>
+      </button>
+    `;
   }).join("");
 }
 
@@ -864,10 +958,12 @@ function addEngin() {
   db.engins = Array.isArray(db.engins) ? db.engins : [];
   if (db.engins.some(e => String(e.nom || "").toLowerCase() === nom.toLowerCase())) { toast("Déjà présent"); return; }
   db.engins.push({ id: uid(), nom, actif: true, ordre: db.engins.length + 1 });
+  assignColorForEngin(nom);
   input.value = "";
   saveDB();
   renderAdminEngins();
   populateAdminEnginSelects();
+  if (document.getElementById("enginsList")) renderEnginsList();
 }
 
 function toggleEnginActif(id) {
@@ -878,13 +974,42 @@ function toggleEnginActif(id) {
   saveDB();
   renderAdminEngins();
   populateAdminEnginSelects();
+  if (document.getElementById("enginsList")) renderEnginsList();
+}
+
+function deleteEngin(id) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
+  const engin = (db.engins || []).find(e => e.id === id);
+  if (!engin) return;
+  if (!confirm(`Supprimer définitivement le véhicule "${engin.nom}" ?`)) return;
+  releaseColorForEngin(engin.nom);
+  db.engins = (db.engins || []).filter(e => e.id !== id);
+  saveDB();
+  toast(`${engin.nom} supprimé (couleur libérée)`);
+  renderAdminEngins();
+  populateAdminEnginSelects();
+  if (document.getElementById("enginsList")) renderEnginsList();
 }
 
 function renderAdminEngins() {
   const wrap = document.getElementById("adminEnginsList");
   if (!wrap) return;
   const list = Array.isArray(db.engins) ? db.engins : [];
-  wrap.innerHTML = list.map(e => `<div class="engin-line"><strong>${escapeHtml(e.nom)}</strong><button type="button" class="btn btn-secondary btn-sm" onclick="toggleEnginActif('${escapeHtml(e.id)}')">${isEnginActif(e.actif) ? "Désactiver" : "Activer"}</button></div>`).join("");
+  wrap.innerHTML = list.map(e => {
+    const color = assignColorForEngin(e.nom);
+    return `
+      <div class="engin-line">
+        <span style="display:inline-flex;align-items:center;gap:8px;">
+          <span style="width:12px;height:12px;border-radius:999px;background:${escapeHtml(color)};display:inline-block;"></span>
+          <strong>${escapeHtml(e.nom)}</strong>
+        </span>
+        <div class="row-actions" style="margin-top:0;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEnginActif('${escapeHtml(e.id)}')">${isEnginActif(e.actif) ? "Désactiver" : "Activer"}</button>
+          <button type="button" class="btn btn-red btn-sm" onclick="deleteEngin('${escapeHtml(e.id)}')">Supprimer</button>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
 async function updatePin() {
