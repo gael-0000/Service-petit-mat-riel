@@ -533,11 +533,13 @@ function openHorsVerifFlow() {
     <label for="hvAgent">Agent</label>
     <input id="hvAgent" type="text" value="${escapeHtml(getLastAgent())}" placeholder="Ex : Dupont">
     <div class="grid-2">
-      <div><label for="hvEngin">Engin</label><select id="hvEngin" onchange="populateHvZones()">${engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}</select></div>
-      <div><label for="hvZone">Zone</label><select id="hvZone" onchange="populateHvItems()"></select></div>
+      <div><label for="hvEngin">Engin</label><select id="hvEngin" onchange="populateHvLots(); populateHvZones();">${engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}</select></div>
+      <div><label for="hvLot">Lot (optionnel)</label><select id="hvLot" onchange="populateHvZones()"></select></div>
     </div>
-    <label for="hvItem">Matériel</label>
-    <select id="hvItem"></select>
+    <div class="grid-2">
+      <div><label for="hvZone">Zone</label><select id="hvZone" onchange="populateHvItems()"></select></div>
+      <div><label for="hvItem">Matériel</label><select id="hvItem"></select></div>
+    </div>
     <label for="hvComment">Motif</label>
     <textarea id="hvComment" placeholder="Décrivez le défaut ou le manque..."></textarea>
     <label for="hvPhoto">Photo (optionnel)</label>
@@ -545,6 +547,7 @@ function openHorsVerifFlow() {
     <button type="submit" class="btn btn-red btn-block">Transmettre l'anomalie</button>
   `;
   modal.classList.remove("hidden");
+  populateHvLots();
   populateHvZones();
 }
 
@@ -553,22 +556,58 @@ function closeAnomalyModal() {
   document.getElementById("terrainEngins")?.classList.remove("hidden");
 }
 
+function populateHvLots() {
+  const engin = document.getElementById("hvEngin")?.value || "";
+  const lotEl = document.getElementById("hvLot");
+  if (!lotEl) return;
+  const lots = getLotsForEngin(engin);
+  lotEl.innerHTML =
+    `<option value="">Tous / Hors lot</option>` +
+    `<option value="FIXED">Matériel fixe uniquement</option>` +
+    lots.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.nom)}</option>`).join("");
+}
+
+function getHvScopedItems(engin, lotFilter) {
+  let list = db.items.filter(i => i.engin === engin);
+  if (lotFilter === "FIXED") {
+    list = list.filter(i => !i.lotId);
+  } else if (lotFilter && lotFilter !== "ALL") {
+    list = list.filter(i => i.lotId === lotFilter);
+  }
+  return list;
+}
+
 function populateHvZones() {
   const engin = document.getElementById("hvEngin")?.value || "";
+  const lotFilter = document.getElementById("hvLot")?.value || "";
   const zoneEl = document.getElementById("hvZone");
   if (!zoneEl) return;
-  const zones = [...new Set(db.items.filter(i => i.engin === engin).map(i => i.zone))];
-  zoneEl.innerHTML = (zones.length ? zones : ["Général"]).map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join("");
+  const scoped = getHvScopedItems(engin, lotFilter);
+  const zones = [...new Set(scoped.map(i => i.zone))];
+  if (lotFilter && lotFilter !== "ALL" && lotFilter !== "FIXED") {
+    zoneEl.innerHTML = `<option value="Lot">Lot complet</option>` + zones.map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join("");
+  } else {
+    zoneEl.innerHTML = (zones.length ? zones : ["Général"]).map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join("");
+  }
   populateHvItems();
 }
 
 function populateHvItems() {
   const engin = document.getElementById("hvEngin")?.value || "";
+  const lotFilter = document.getElementById("hvLot")?.value || "";
   const zone = document.getElementById("hvZone")?.value || "Général";
   const itemEl = document.getElementById("hvItem");
   if (!itemEl) return;
-  const items = db.items.filter(i => i.engin === engin && i.zone === zone);
-  itemEl.innerHTML = items.map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)}</option>`).join("") + `<option value="AUTRE">Autre matériel</option>`;
+  const scoped = getHvScopedItems(engin, lotFilter);
+  const items = zone === "Lot" ? scoped : scoped.filter(i => i.zone === zone);
+
+  let options = "";
+  if (lotFilter && lotFilter !== "ALL" && lotFilter !== "FIXED") {
+    options += `<option value="LOT_GLOBAL">Lot entier (anomalie sur le lot)</option>`;
+  }
+  options += items.map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)}</option>`).join("");
+  options += `<option value="AUTRE">Autre matériel</option>`;
+  itemEl.innerHTML = options;
 }
 
 async function submitHorsVerif() {
@@ -580,15 +619,26 @@ async function submitHorsVerif() {
     const agent = (document.getElementById("hvAgent")?.value || getLastAgent() || "Non précisé").trim();
     saveLastAgent(agent);
     const engin = document.getElementById("hvEngin")?.value || "";
-    const zone = document.getElementById("hvZone")?.value || "Général";
+    const lotId = document.getElementById("hvLot")?.value || "";
+    const lotObj = (lotId && lotId !== "FIXED") ? (db.lots || []).find(l => l.id === lotId) : null;
+    const zone = document.getElementById("hvZone")?.value || (lotObj ? lotObj.nom : "Général");
     const itemId = document.getElementById("hvItem")?.value || "AUTRE";
     const found = db.items.find(i => i.id === itemId);
     const photo = await compressPhoto(document.getElementById("hvPhoto"));
 
+    let itemName = "Autre matériel";
+    if (found) itemName = found.name;
+    else if (itemId === "LOT_GLOBAL" && lotObj) itemName = `Lot : ${lotObj.nom}`;
+
+    const finalComment = lotObj && itemId !== "LOT_GLOBAL"
+      ? `[${lotObj.nom}] ${comment}`
+      : comment;
+
     db.anomalies.unshift({
       id: uid(), date: new Date().toISOString(), agent, engin, zone,
-      itemId: found ? found.id : null, itemName: found ? found.name : "Autre matériel",
-      comment, photo, source: "Hors vérif", status: "À faire"
+      lotId: lotObj ? lotObj.id : "",
+      itemId: found ? found.id : null, itemName,
+      comment: finalComment, photo, source: "Hors vérif", status: "À faire"
     });
     saveDB();
     toast("Anomalie transmise");
