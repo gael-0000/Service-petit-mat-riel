@@ -943,6 +943,17 @@ function importJSON(e) {
 document.addEventListener("DOMContentLoaded", () => {
   updateSyncBadge();
   if (document.getElementById("enginsList")) renderEnginsList();
+
+  const pinInput = document.getElementById("adminPinInput");
+  if (pinInput) {
+    pinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        unlockAdmin();
+      }
+    });
+  }
+
   const mode = new URLSearchParams(window.location.search).get("mode");
   if (mode === "alerte" && document.getElementById("anomalyForm")) openHorsVerifFlow();
   if (mode === "hopital" && document.getElementById("hospitalSection")) openHospitalFlow();
