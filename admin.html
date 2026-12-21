@@ -40,6 +40,7 @@
         <button type="button" class="chip" data-tab="suivi" onclick="switchAdminTab('suivi')">Suivi</button>
         <button type="button" class="chip" data-tab="hist" onclick="switchAdminTab('hist')">Historique</button>
         <button type="button" class="chip" data-tab="engins" onclick="switchAdminTab('engins')">Engins</button>
+        <button type="button" class="chip" data-tab="lots" onclick="switchAdminTab('lots')">Lots</button>
         <button type="button" class="chip" data-tab="save" onclick="switchAdminTab('save')">Paramètres</button>
       </div>
 
@@ -55,6 +56,7 @@
         <h3>Ajouter du matériel</h3>
         <div class="grid-2">
           <div><label for="addEngin">Engin</label><select id="addEngin"></select></div>
+          <div><label for="addLot">Lot rattaché (optionnel)</label><select id="addLot"><option value="">Matériel fixe (hors lot)</option></select></div>
           <div><label for="addZone">Zone / Coffre</label><input id="addZone" type="text" placeholder="Ex : Cabine, Coffre 1"></div>
           <div><label for="addName">Nom du matériel</label><input id="addName" type="text" placeholder="Ex : ARI Dräger n°2" oninput="autoCheckAri()"></div>
           <div>
@@ -124,6 +126,36 @@
         <hr>
         <h3>Véhicules enregistrés</h3>
         <div id="adminEnginsList"></div>
+      </div>
+
+      <div id="adminLots" class="card admin-tab hidden">
+        <h3>Créer un lot</h3>
+        <div class="grid-2">
+          <div>
+            <label for="newLotName">Nom du lot</label>
+            <input id="newLotName" type="text" placeholder="Ex : Lot Tronçonnage">
+          </div>
+          <div>
+            <label for="newLotEngin">Véhicule affecté</label>
+            <select id="newLotEngin"></select>
+          </div>
+          <div>
+            <label for="newLotFreq">Fréquence de vérif</label>
+            <select id="newLotFreq">
+              <option value="Hebdomadaire">Hebdomadaire</option>
+              <option value="Mensuelle" selected>Mensuelle</option>
+              <option value="Trimestrielle">Trimestrielle</option>
+            </select>
+          </div>
+          <div>
+            <label for="newLotNote">Note / Indisponibilité</label>
+            <input id="newLotNote" type="text" placeholder="Ex : Tronçonneuse en révision">
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="addLot()">Ajouter le lot</button>
+        <hr>
+        <h3>Lots existants</h3>
+        <div id="adminLotsList"></div>
       </div>
 
       <div id="adminSave" class="card admin-tab hidden">
