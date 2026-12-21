@@ -21,6 +21,7 @@
   --bad-bg: #fee2e2;
   --blue: #0369a1;
   --blue-bg: #e0f2fe;
+  --engin-bg: var(--bg);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -284,15 +285,32 @@ textarea { min-height: 72px; resize: vertical; }
   letter-spacing: 0.02em;
 }
 
-/* Ambiances par engin */
-body[data-engin*="fpt"] { background: #fff1f2 !important; }
-body[data-engin*="vsav"] { background: #eff6ff !important; }
-body[data-engin*="vtu"] { background: #f0fdf4 !important; }
-body[data-engin*="vpa"] { background: #fefce8 !important; }
-body[data-engin*="vl"] { background: #f5f3ff !important; }
+/* Fond doux auto selon l'engin ouvert (garde le filigrane visible) */
+body[data-engin] {
+  background-color: var(--engin-bg, var(--bg)) !important;
+  background-image: none !important;
+}
 
+body[data-engin*="fpt"] { --engin-bg: #fff1f2; }
+body[data-engin*="vsav"] { --engin-bg: #eff6ff; }
+body[data-engin*="vtu"] { --engin-bg: #f0fdf4; }
+body[data-engin*="vpa"] { --engin-bg: #fefce8; }
+body[data-engin*="vl"] { --engin-bg: #f5f3ff; }
+
+/* Couleurs fixes des engins connus (VPA en jaune franc sans fondu) */
 #enginsList .engin-choice[data-engin*="fpt"] { --engin-color: #dc2626; }
 #enginsList .engin-choice[data-engin*="vsav"] { --engin-color: #2563eb; }
 #enginsList .engin-choice[data-engin*="vtu"] { --engin-color: #16a34a; }
-#enginsList .engin-choice[data-engin*="vpa"] { --engin-color: #ca8a04; }
 #enginsList .engin-choice[data-engin*="vl"] { --engin-color: #7c3aed; }
+
+#enginsList .engin-choice[data-engin*="vpa"] {
+  --engin-color: #eab308;
+  background: var(--card) !important;
+  background-image: none !important;
+  border-color: #eab308 !important;
+}
+
+#enginsList .engin-choice[data-engin*="vpa"] .engin-tile-bar {
+  background: #eab308;
+  color: #0f172a;
+}
