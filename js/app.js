@@ -7,6 +7,7 @@ const PIN_LOCK_KEY = `${STORAGE_KEY}_pin_lock_until`;
 const PIN_FAIL_KEY = `${STORAGE_KEY}_pin_fails`;
 
 let isSubmitting = false;
+let currentLotFilter = "ALL";
 
 // --- 0. Sécurité HTML & helpers ---
 function escapeHtml(str) {
@@ -196,7 +197,13 @@ function toggleHospitalBoardItem(itemId, statut) {
   renderHospitalBoard();
 }
 
-function openTerrainEngin(engin) {
+function setLotFilter(lotId) {
+  currentLotFilter = lotId || "ALL";
+  if (currentVerifEngin) openTerrainEngin(currentVerifEngin);
+}
+
+function openTerrainEngin(engin, resetFilter = false) {
+  if (resetFilter || currentVerifEngin !== engin) currentLotFilter = "ALL";
   currentVerifEngin = engin;
   applyEnginTheme(engin);
   document.getElementById("terrainEngins")?.classList.add("hidden");
@@ -209,8 +216,34 @@ function openTerrainEngin(engin) {
   const wrap = document.getElementById("verifItems");
   if (!wrap) return;
 
+  const lots = getLotsForEngin(engin);
+  const lotsMap = new Map((db.lots || []).map(l => [l.id, l]));
+
+  const lotsBlock = lots.length ? `
+    <div class="card">
+      <h3 style="margin-top:0;">Lots rattachés à ${escapeHtml(engin)}</h3>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+        <button type="button" class="chip ${currentLotFilter === "ALL" ? "active" : ""}" onclick="setLotFilter('ALL')">Tout</button>
+        <button type="button" class="chip ${currentLotFilter === "FIXED" ? "active" : ""}" onclick="setLotFilter('FIXED')">Matériel fixe</button>
+        ${lots.map(l => {
+          const st = getLotStatus(l);
+          return `<button type="button" class="chip ${currentLotFilter === l.id ? "active" : ""}" onclick="setLotFilter('${escapeHtml(l.id)}')">${escapeHtml(l.nom)} <span class="badge ${st.cls}">${escapeHtml(st.label)}</span></button>`;
+        }).join("")}
+      </div>
+      ${lots.map(l => {
+        const st = getLotStatus(l);
+        return `<div class="item-meta">${escapeHtml(l.nom)} • ${escapeHtml(l.freq || "Mensuelle")}${l.note ? ` • <em>${escapeHtml(l.note)}</em>` : ""}</div>`;
+      }).join("")}
+    </div>
+  ` : "";
+
   const hospitalItems = db.items.filter(i => i.engin === engin && isHospitalEligible(i));
-  const checkItems = db.items.filter(i => i.engin === engin && (!i.statut || i.statut === "Présent"));
+  let checkItems = db.items.filter(i => i.engin === engin && (!i.statut || i.statut === "Présent"));
+  if (currentLotFilter === "FIXED") {
+    checkItems = checkItems.filter(i => !i.lotId);
+  } else if (currentLotFilter !== "ALL") {
+    checkItems = checkItems.filter(i => i.lotId === currentLotFilter);
+  }
 
   const hospitalBlock = hospitalItems.length ? `
     <div class="card hospital-card">
@@ -258,11 +291,14 @@ function openTerrainEngin(engin) {
     const showQty = item.type === "quantite";
     const safeId = escapeHtml(item.id);
     const photoUrl = normalizePhotoUrl(item.photo);
+    const lotObj = item.lotId ? lotsMap.get(item.lotId) : null;
+    const lotBadge = lotObj ? `<span class="badge badge-blue">${escapeHtml(lotObj.nom)}</span>` : "";
     return `
       <div class="item-row" id="vcard_${safeId}">
         <div class="item-head">
           <div>
             <strong>${escapeHtml(item.name)}</strong>
+            ${lotBadge}
             ${renderOverdueBadge(item)}
             <div class="item-meta">${escapeHtml(item.zone)} • ${escapeHtml(item.freq)} • Dernière vérif : ${formatDate(item.lastCheck)}${showQty ? ` • Attendu : ${Number(item.expectedQty) || 1}` : ""}</div>
           </div>
@@ -282,13 +318,14 @@ function openTerrainEngin(engin) {
         <button type="button" class="btn btn-ok btn-block btn-sm" onclick="saveVerif('${safeId}')">Valider</button>
       </div>
     `;
-  }).join("") : `<div class="empty-state"><strong>Aucun matériel disponible à vérifier</strong><span class="muted">Tout est vérifié ou hors engin (hôpital / atelier).</span></div>`;
+  }).join("") : `<div class="empty-state"><strong>Aucun matériel disponible à vérifier</strong><span class="muted">Tout est vérifié ou hors engin (hôpital / atelier / filtre).</span></div>`;
 
   wrap.innerHTML = `
     <div class="card" style="margin-bottom:12px;">
       <label for="verifAgent">Agent / Vérificateur</label>
       <input id="verifAgent" type="text" value="${escapeHtml(getLastAgent())}" placeholder="Ex : Dupont" onchange="saveLastAgent(this.value)">
     </div>
+    ${lotsBlock}
     ${hospitalBlock}
     ${vehiculeBlock}
     ${itemsHtml}
@@ -297,6 +334,7 @@ function openTerrainEngin(engin) {
 
 function closeVerif() {
   currentVerifEngin = "";
+  currentLotFilter = "ALL";
   applyEnginTheme("");
   document.getElementById("terrainVerif")?.classList.add("hidden");
   document.getElementById("terrainEngins")?.classList.remove("hidden");
@@ -466,7 +504,7 @@ async function submitHorsVerif() {
   }
 }
 
-// --- 4. Administration (PIN serveur + verrouillage), anomalies & suivi ---
+// --- 4. Administration (PIN serveur + verrouillage), anomalies, lots & suivi ---
 async function unlockAdmin() {
   const lockUntil = Number(localStorage.getItem(PIN_LOCK_KEY) || 0);
   if (Date.now() < lockUntil) {
@@ -502,15 +540,16 @@ async function unlockAdmin() {
 function switchAdminTab(tab) {
   renderAnomalyAlertBanner();
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
-  ["dash", "inv", "anom", "suivi", "hist", "engins", "save"].forEach(t => {
+  ["dash", "inv", "anom", "suivi", "hist", "engins", "lots", "save"].forEach(t => {
     document.getElementById("admin" + t.charAt(0).toUpperCase() + t.slice(1))?.classList.toggle("hidden", t !== tab);
   });
   if (tab === "dash") renderAdminDash();
-  if (tab === "inv") { populateAdminEnginSelects(); renderAdminInventory(); }
+  if (tab === "inv") { populateAdminEnginSelects(); populateAdminLotSelects(); renderAdminInventory(); }
   if (tab === "anom") renderAdminAnomalies();
   if (tab === "suivi") renderAdminSuivi();
   if (tab === "hist") renderAdminHistory();
   if (tab === "engins") renderAdminEngins();
+  if (tab === "lots") { populateAdminEnginSelects(); renderAdminLots(); }
 }
 
 function getOpenAnomaliesCount() { return (db.anomalies || []).filter(a => a.status === "À faire").length; }
@@ -556,6 +595,7 @@ async function addItem() {
   db.items.unshift({
     id: uid(),
     engin: document.getElementById("addEngin")?.value || "",
+    lotId: document.getElementById("addLot")?.value || "",
     zone: (document.getElementById("addZone")?.value || "").trim() || "Général",
     name,
     type: document.getElementById("addType")?.value || "unitaire",
@@ -580,16 +620,19 @@ function renderAdminInventory() {
   const query = (document.getElementById("invSearchInput")?.value || "").trim().toLowerCase();
   const wrap = document.getElementById("adminInvList");
   if (!wrap) return;
+  const lotsMap = new Map((db.lots || []).map(l => [l.id, l]));
   const list = db.items.filter(i => (filter === "ALL" || i.engin === filter) && (!query || `${i.name} ${i.zone} ${i.engin}`.toLowerCase().includes(query)));
   if (!list.length) { wrap.innerHTML = `<div class="empty-state"><strong>Aucun résultat</strong></div>`; return; }
   wrap.innerHTML = list.map(item => {
     const photoUrl = normalizePhotoUrl(item.photo);
+    const lotName = item.lotId ? lotsMap.get(item.lotId)?.nom : "";
     return `
       <div class="item-row">
         <div class="item-head">
           <div>
             <strong>${escapeHtml(item.name)}</strong>
             <span class="badge badge-blue">${escapeHtml(item.statut || "Présent")}</span>
+            ${lotName ? `<span class="badge badge-warn">${escapeHtml(lotName)}</span>` : ""}
             ${renderOverdueBadge(item)}
             <div class="item-meta">${escapeHtml(item.engin)} • ${escapeHtml(item.zone)} • ${escapeHtml(item.freq)} • Dernière vérif : ${formatDate(item.lastCheck)}</div>
           </div>
@@ -707,8 +750,110 @@ function populateAdminEnginSelects() {
   const engins = getEnginsList();
   const addSel = document.getElementById("addEngin");
   if (addSel) addSel.innerHTML = engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
+  const lotEnginSel = document.getElementById("newLotEngin");
+  if (lotEnginSel) {
+    lotEnginSel.innerHTML = `<option value="">Non affecté</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
+  }
   const filterSel = document.getElementById("invFilterEngin");
   if (filterSel) filterSel.innerHTML = `<option value="ALL">Tous les engins</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
+}
+
+function populateAdminLotSelects() {
+  const sel = document.getElementById("addLot");
+  if (!sel) return;
+  const lots = Array.isArray(db.lots) ? db.lots : [];
+  sel.innerHTML = `<option value="">Matériel fixe (hors lot)</option>` + lots.map(l =>
+    `<option value="${escapeHtml(l.id)}">${escapeHtml(l.nom)}${l.engin ? ` (${escapeHtml(l.engin)})` : ""}</option>`
+  ).join("");
+}
+
+function addLot() {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
+  const nameEl = document.getElementById("newLotName");
+  const nom = (nameEl?.value || "").trim();
+  if (!nom) { toast("Nom du lot requis"); return; }
+  const engin = document.getElementById("newLotEngin")?.value || "";
+  const freq = document.getElementById("newLotFreq")?.value || "Mensuelle";
+  const noteEl = document.getElementById("newLotNote");
+  const note = (noteEl?.value || "").trim();
+
+  db.lots = Array.isArray(db.lots) ? db.lots : [];
+  db.lots.push({ id: "lot_" + uid(), nom, engin, freq, actif: true, note });
+  nameEl.value = "";
+  if (noteEl) noteEl.value = "";
+  saveDB();
+  toast("Lot ajouté");
+  renderAdminLots();
+  populateAdminLotSelects();
+}
+
+function updateLotEngin(lotId, engin) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
+  const lot = (db.lots || []).find(l => l.id === lotId);
+  if (!lot) return;
+  lot.engin = engin;
+  saveDB();
+  toast(`Lot affecté à ${engin || "aucun véhicule"}`);
+  renderAdminLots();
+  populateAdminLotSelects();
+}
+
+function toggleLotActif(lotId) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
+  const lot = (db.lots || []).find(l => l.id === lotId);
+  if (!lot) return;
+  lot.actif = !isEnginActif(lot.actif);
+  const noteEl = document.getElementById(`lotNote_${lotId}`);
+  if (noteEl) lot.note = noteEl.value.trim();
+  saveDB();
+  renderAdminLots();
+}
+
+function saveLotNote(lotId) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
+  const lot = (db.lots || []).find(l => l.id === lotId);
+  if (!lot) return;
+  lot.note = (document.getElementById(`lotNote_${lotId}`)?.value || "").trim();
+  saveDB();
+  toast("Note enregistrée");
+}
+
+function renderAdminLots() {
+  const wrap = document.getElementById("adminLotsList");
+  if (!wrap) return;
+  const lots = Array.isArray(db.lots) ? db.lots : [];
+  const engins = getEnginsList();
+  if (!lots.length) {
+    wrap.innerHTML = `<div class="empty-state"><strong>Aucun lot configuré</strong></div>`;
+    return;
+  }
+  wrap.innerHTML = lots.map(l => {
+    const st = getLotStatus(l);
+    const count = (db.items || []).filter(i => i.lotId === l.id).length;
+    return `
+      <div class="item-row">
+        <div class="item-head">
+          <div>
+            <strong>${escapeHtml(l.nom)}</strong>
+            <span class="badge ${st.cls}">${escapeHtml(st.label)}</span>
+            <div class="item-meta">Fréquence : ${escapeHtml(l.freq || "Mensuelle")} • ${count} matériel(s)</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleLotActif('${escapeHtml(l.id)}')">
+            ${isEnginActif(l.actif) ? "Marquer indisponible" : "Réactiver"}
+          </button>
+        </div>
+        <label for="lotEngin_${escapeHtml(l.id)}">Véhicule support</label>
+        <select id="lotEngin_${escapeHtml(l.id)}" onchange="updateLotEngin('${escapeHtml(l.id)}', this.value)">
+          <option value="">Non affecté</option>
+          ${engins.map(e => `<option value="${escapeHtml(e)}" ${l.engin === e ? "selected" : ""}>${escapeHtml(e)}</option>`).join("")}
+        </select>
+        <input id="lotNote_${escapeHtml(l.id)}" type="text" value="${escapeHtml(l.note || "")}" placeholder="Motif d'indisponibilité ou remarque...">
+        <div class="row-actions">
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveLotNote('${escapeHtml(l.id)}')">Enregistrer note</button>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
 function addEngin() {
@@ -783,6 +928,7 @@ function importJSON(e) {
       const parsed = JSON.parse(reader.result);
       if (Array.isArray(parsed.items)) {
         const clean = { ...structuredClone(defaultData), ...parsed };
+        if (!Array.isArray(clean.lots)) clean.lots = [];
         delete clean.adminPin;
         delete clean.adminPinHash;
         db = clean;
