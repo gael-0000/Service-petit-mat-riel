@@ -560,7 +560,10 @@ function populateHvLots() {
   const engin = document.getElementById("hvEngin")?.value || "";
   const lotEl = document.getElementById("hvLot");
   if (!lotEl) return;
-  const lots = getLotsForEngin(engin);
+  const allLots = Array.isArray(db?.lots) ? db.lots : [];
+  const lots = typeof getLotsForEngin === "function"
+    ? getLotsForEngin(engin)
+    : allLots.filter(l => !l.engin || l.engin === engin);
   lotEl.innerHTML =
     `<option value="">Tous / Hors lot</option>` +
     `<option value="FIXED">Matériel fixe uniquement</option>` +
