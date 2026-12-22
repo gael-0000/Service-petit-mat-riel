@@ -50,7 +50,7 @@ function switchAdminTab(tab) {
   if (tab === "anom") renderAdminAnomalies();
   if (tab === "inter") renderAdminInter();
   if (tab === "suivi") renderAdminSuivi();
-  if (tab === "hist") renderAdminHistory();
+  if (tab === "hist") { populateAdminEnginSelects(); renderAdminHistory(); }
   if (tab === "engins") renderAdminEngins();
   if (tab === "lots") { populateAdminEnginSelects(); renderAdminLots(); }
 }
@@ -295,15 +295,77 @@ function renderAdminSuivi() {
   `).join("") : `<div class="empty-state"><strong>Tout est présent</strong></div>`;
 }
 
+// Regroupe les vérifs par session (ou engin + agent + fenêtre de 2h) pour éviter le mur de lignes
+function buildHistoryGroups(checks) {
+  const groups = new Map();
+  const sorted = [...(checks || [])].sort((a, b) => toMs(b.date) - toMs(a.date));
+
+  sorted.forEach(c => {
+    const ms = toMs(c.date);
+    const bucket = ms ? Math.floor(ms / (2 * 3600 * 1000)) : String(c.date || "").slice(0, 13);
+    const key = c.sessionId
+      ? `sess_${c.sessionId}`
+      : `${String(c.engin || "").trim()}|${String(c.agent || "").trim()}|${bucket}`;
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        engin: c.engin || "Engin inconnu",
+        agent: c.agent || "-",
+        date: c.date,
+        source: c.source || "",
+        okCount: 0,
+        koCount: 0,
+        items: []
+      });
+    }
+    const g = groups.get(key);
+    g.items.push(c);
+    if (String(c.status || "").toUpperCase() === "OK") g.okCount += 1;
+    else g.koCount += 1;
+    if (toMs(c.date) > toMs(g.date)) g.date = c.date;
+  });
+
+  return Array.from(groups.values());
+}
+
 function renderAdminHistory() {
   const wrap = document.getElementById("adminHistList");
   if (!wrap) return;
-  wrap.innerHTML = db.checks.length ? db.checks.slice(0, 80).map(c => `
-    <div class="item-row">
-      <strong>${escapeHtml(c.itemName)}</strong> <span class="badge ${c.status === "OK" ? "badge-ok" : "badge-bad"}">${escapeHtml(c.status)}</span>
-      <div class="item-meta">${escapeHtml(c.engin)} • ${escapeHtml(c.zone)} • ${formatDate(c.date)} • ${escapeHtml(c.agent)}</div>
-    </div>
-  `).join("") : `<div class="empty-state"><strong>Aucune vérification</strong></div>`;
+  const enginFilter = document.getElementById("histFilterEngin")?.value || "ALL";
+  const filtered = (db.checks || []).filter(c => enginFilter === "ALL" || c.engin === enginFilter);
+  const groups = buildHistoryGroups(filtered).slice(0, 40);
+
+  wrap.innerHTML = groups.length ? groups.map(g => {
+    const badgeCls = g.koCount ? "badge-bad" : "badge-ok";
+    const summary = g.koCount ? `${g.koCount} anomalie(s)` : "Tout OK";
+    const detailsHtml = g.items.map(c => {
+      const stCls = String(c.status || "").toUpperCase() === "OK" ? "badge-ok" : "badge-bad";
+      return `
+        <div class="item-meta" style="padding:4px 0;border-top:1px solid rgba(0,0,0,.06);">
+          <strong>${escapeHtml(c.itemName)}</strong>
+          <span class="badge ${stCls}">${escapeHtml(c.status)}</span>
+          • ${escapeHtml(c.zone || "-")} • ${formatDate(c.date)}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <details class="item-row">
+        <summary style="cursor:pointer;list-style:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong>${escapeHtml(g.engin)}</strong>
+              <span class="badge ${badgeCls}">${escapeHtml(summary)}</span>
+              <div class="item-meta">${g.items.length} contrôle(s) (${g.okCount} OK) • ${escapeHtml(g.agent)} • ${formatDate(g.date)}</div>
+            </div>
+            <span class="muted" style="font-size:.85rem;">Détails</span>
+          </div>
+        </summary>
+        <div style="margin-top:8px;">${detailsHtml}</div>
+      </details>
+    `;
+  }).join("") : `<div class="empty-state"><strong>Aucune vérification</strong></div>`;
 }
 
 // --- 4. Engins, lots & sécurité PIN ---
@@ -315,6 +377,8 @@ function populateAdminEnginSelects() {
   if (lotSel) lotSel.innerHTML = `<option value="">Non affecté</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
   const filterSel = document.getElementById("invFilterEngin");
   if (filterSel) filterSel.innerHTML = `<option value="ALL">Tous les engins</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
+  const histSel = document.getElementById("histFilterEngin");
+  if (histSel) histSel.innerHTML = `<option value="ALL">Tous les engins</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
 }
 
 function populateAdminLotSelects() {
@@ -369,7 +433,7 @@ function addEngin() {
   const nom = (input?.value || "").trim();
   if (!nom) return;
   db.engins.push({ id: uid(), nom, actif: true, ordre: db.engins.length + 1 });
-  assignColorForEngin(nom);
+  if (typeof assignColorForEngin === "function") assignColorForEngin(nom);
   input.value = "";
   saveDB(true);
   renderAdminEngins();
@@ -387,10 +451,25 @@ function toggleEnginActif(id) {
 function deleteEngin(id) {
   const e = db.engins.find(x => x.id === id);
   if (!e || !confirm(`Supprimer "${e.nom}" ?`)) return;
-  releaseColorForEngin(e.nom);
+  if (typeof releaseColorForEngin === "function") releaseColorForEngin(e.nom);
   db.engins = db.engins.filter(x => x.id !== id);
   saveDB(true);
   renderAdminEngins();
+}
+
+function getEnginColorDot(nom) {
+  const palette = {
+    fptgp: "#dc2626",
+    vtu: "#2563eb",
+    vpa: "#d97706",
+    vsav: "#16a34a",
+    vl: "#7c3aed"
+  };
+  const key = String(nom || "").trim().toLowerCase();
+  const color = typeof getEnginColor === "function"
+    ? getEnginColor(nom)
+    : (palette[key] || "#64748b");
+  return `<span style="display:inline-block;width:10px;height:10px;border-radius:999px;background:${escapeHtml(color)};margin-right:8px;vertical-align:middle;"></span>`;
 }
 
 function renderAdminEngins() {
@@ -398,7 +477,7 @@ function renderAdminEngins() {
   if (!wrap) return;
   wrap.innerHTML = db.engins.map(e => `
     <div class="engin-line">
-      <strong>${escapeHtml(e.nom)}</strong>
+      <strong>${getEnginColorDot(e.nom)}${escapeHtml(e.nom)}</strong>
       <div class="row-actions" style="margin-top:0;">
         <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEnginActif('${escapeHtml(e.id)}')">${isEnginActif(e.actif) ? "Désactiver" : "Activer"}</button>
         <button type="button" class="btn btn-red btn-sm" onclick="deleteEngin('${escapeHtml(e.id)}')">Supprimer</button>
