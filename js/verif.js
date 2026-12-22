@@ -584,6 +584,7 @@ function markSectionAllOk(sectionId) {
 function requestAnomalyClosure(openAnom, agent, now, note) {
   openAnom.updates = Array.isArray(openAnom.updates) ? openAnom.updates : [];
   openAnom.closeRequested = true;
+  openAnom.updatedAt = now;
   openAnom.closeRequest = {
     date: now,
     agent,
@@ -624,7 +625,7 @@ async function validateSection(sectionId) {
       });
       if (hasIssue) {
         db.anomalies.unshift({
-          id: uid(), date: now, agent, engin: activeEngin, zone: "Véhicule", itemId: null,
+          id: uid(), date: now, updatedAt: now, agent, engin: activeEngin, zone: "Véhicule", itemId: null,
           itemName: `Véhicule ${activeEngin}`,
           comment: (d.comment || "").trim() || `Carburant: ${d.carburant}, ${parts.join(", ")}`,
           photo: "", source: "Vérification", status: "À faire", updates: [],
@@ -638,6 +639,7 @@ async function validateSection(sectionId) {
           const status = draft.status || "OK";
           const photo = status === "Anomalie" ? await compressPhoto(document.getElementById(`pho_${item.id}`)) : "";
           item.lastCheck = now;
+          item.updatedAt = now;
 
           db.checks.unshift({
             id: uid(), sessionId: activeSession.id, date: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
@@ -654,6 +656,7 @@ async function validateSection(sectionId) {
             const note = (draft.comment || "").trim() || "Anomalie signalée en vérification";
             if (openAnom) {
               openAnom.updates = Array.isArray(openAnom.updates) ? openAnom.updates : [];
+              openAnom.updatedAt = now;
               if (draft.anomMode === "resolved") {
                 requestAnomalyClosure(openAnom, agent, now, note);
               } else {
@@ -666,7 +669,7 @@ async function validateSection(sectionId) {
               }
             } else {
               db.anomalies.unshift({
-                id: uid(), date: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
+                id: uid(), date: now, updatedAt: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
                 itemName: item.name, comment: note, photo, source: "Vérification", status: "À faire",
                 updates: [], closeRequested: false, closeRequest: null, deleted: false, deletedAt: null
               });
@@ -678,6 +681,7 @@ async function validateSection(sectionId) {
 
     activeSession.validatedSections[sectionId] = { by: agent, at: now };
     activeSession.status = "en_cours";
+    activeSession.updatedAt = now;
     saveDB(true);
     toast(`${sec.title} validé`);
     renderVerifSession();
@@ -716,13 +720,14 @@ function confirmFullVerification() {
   }
   const agent = (activeSession.lastAgent || getLastAgent() || "Non précisé").trim();
   const contributors = (activeSession.contributors || []).join(", ") || agent;
+  const now = new Date().toISOString();
   db.checks.unshift({
-    id: uid(), sessionId: activeSession.id, date: new Date().toISOString(), agent, engin: activeEngin, zone: "Synthèse", itemId: null,
+    id: uid(), sessionId: activeSession.id, date: now, agent, engin: activeEngin, zone: "Synthèse", itemId: null,
     itemName: `Vérification complète validée (${contributors})`, status: "OK",
     pressure: null, qty: null, source: "Synthèse"
   });
   activeSession.status = "validee";
-  activeSession.updatedAt = new Date().toISOString();
+  activeSession.updatedAt = now;
   saveDB(true);
   toast(`Vérification complète de ${activeEngin} confirmée`);
   closeVerifSession();
