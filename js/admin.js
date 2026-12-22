@@ -1,8 +1,8 @@
 // ==========================================================================
-// Administration V3 — PIN, onglets, inventaire, anomalies, INTER, lots & exports
+// Administration — PIN, onglets, inventaire, anomalies, inter, lots et exports
 // ==========================================================================
 
-// --- 0. Initialisation & authentification PIN ---
+// Initialisation et authentification PIN
 document.addEventListener("DOMContentLoaded", () => {
   updateSyncBadge();
   syncFromCloud(false).then(() => {
@@ -37,7 +37,7 @@ async function unlockAdmin() {
   }
 }
 
-// --- 1. Navigation onglets & tableau de bord ---
+// Navigation onglets et tableau de bord
 function switchAdminTab(tab) {
   renderAnomalyAlertBanner();
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
@@ -190,7 +190,7 @@ function renderAdminInventory() {
   }).join("") : `<div class="empty-state"><strong>Aucun résultat</strong></div>`;
 }
 
-// --- 3. Anomalies, suivi terrain & sessions INTER ---
+// Anomalies, suivi terrain & sessions INTER 
 function setAnomStatus(id, status) {
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
@@ -396,7 +396,7 @@ function renderAdminHistory() {
   }).join("") : `<div class="empty-state"><strong>Aucune vérification</strong></div>`;
 }
 
-// --- 4. Engins, ordre des volets, lots & sécurité PIN ---
+// Engins, ordre des volets, lots et sécurité PIN
 function populateAdminEnginSelects() {
   const engins = getEnginsList();
   const addSel = document.getElementById("addEngin");
