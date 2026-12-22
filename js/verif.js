@@ -1,5 +1,5 @@
 // ==========================================================================
-// Moteur de vérification V3 : volets, sacs/appareils/sous-parties, *, INTER & reprise
+// Moteur de vérification  : volets, sacs/appareils/sous-parties, INTER et reprise
 // ==========================================================================
 
 let activeEngin = "";
