@@ -6,13 +6,15 @@ let db = loadDB();
 let pendingQueue = loadQueue();
 let isAdmin = false;
 let adminToken = "";
+let remotePresence = {}; // { [engin]: { clientId, agent, updatedAt } }
 
 // Identifiant client et état local
 function getClientId() {
-  let id = localStorage.getItem(CLIENT_ID_KEY);
+  const key = (typeof CLIENT_ID_KEY !== "undefined") ? CLIENT_ID_KEY : "caserne_nouvion_v5_client_id";
+  let id = localStorage.getItem(key);
   if (!id) {
     id = uid();
-    localStorage.setItem(CLIENT_ID_KEY, id);
+    localStorage.setItem(key, id);
   }
   return id;
 }
@@ -110,6 +112,24 @@ function mergeArraysById(localArr, cloudArr, dateFields) {
   return Array.from(map.values());
 }
 
+// Présence multi-poste (fusion locale + éventuel retour cloud)
+function setLocalPresence(engin, agent = "") {
+  if (!engin || typeof touchEnginPresence !== "function") return;
+  touchEnginPresence(engin, agent);
+}
+
+function getRemoteOrLocalPresence(engin, ttlMs = 4 * 60 * 1000) {
+  const myId = getClientId();
+  const remote = remotePresence?.[engin];
+  if (remote && remote.clientId && remote.clientId !== myId) {
+    if (Date.now() - toMs(remote.updatedAt) <= ttlMs) return remote;
+  }
+  if (typeof getActiveEnginPresence === "function") {
+    return getActiveEnginPresence(engin, ttlMs);
+  }
+  return null;
+}
+
 // Auth Admin PIN (déléguée à Apps Script)
 async function authAdminWithPin(pin) {
   const cleanPin = String(pin || "").trim();
@@ -166,10 +186,15 @@ function buildSyncPayload(includeEngins = isAdmin) {
       return copy;
     });
 
+  const activePresence = (typeof activeEngin !== "undefined" && activeEngin)
+    ? { engin: activeEngin, agent: (typeof getLastAgent === "function" ? getLastAgent() : ""), updatedAt: new Date().toISOString() }
+    : null;
+
   return {
     action: "sync",
     token: adminToken || "",
     clientId: getClientId(),
+    presence: activePresence,
     engins: includeEngins && Array.isArray(db.engins) ? db.engins : [],
     lots: includeEngins && Array.isArray(db.lots) ? db.lots : undefined,
     sectionOrder: includeEngins && db.sectionOrder && typeof db.sectionOrder === "object"
@@ -216,6 +241,9 @@ async function syncFromCloud(showToast) {
   try {
     const res = await fetch(SHEET_API_URL, { cache: "no-store" });
     const cloud = await res.json();
+    if (cloud && cloud.presence && typeof cloud.presence === "object") {
+      remotePresence = cloud.presence;
+    }
     if (cloud && Array.isArray(cloud.items)) {
       const migratedCloud = migrateDB(cloud);
       const mergedSectionOrder = {
