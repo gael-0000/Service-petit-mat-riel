@@ -158,7 +158,9 @@ async function addItem() {
 function deleteItem(id) {
   if (!isAdmin || !confirm("Retirer ce matériel ?")) return;
   const now = new Date().toISOString();
-  db.items = db.items.map(i => (i.id === id ? { ...i, deleted: true, deletedAt: now } : i));
+  db.items = db.items.map(i =>
+    i.id === id ? { ...i, deleted: true, deletedAt: now, statutDate: now } : i
+  );
   saveDB(true);
   renderAdminInventory();
 }
@@ -265,7 +267,9 @@ function saveAnomNote(id) {
 function deleteAnomaly(id) {
   if (!isAdmin || !confirm("Supprimer définitivement cette anomalie ?")) return;
   const now = new Date().toISOString();
-  db.anomalies = db.anomalies.map(a => (a.id === id ? { ...a, deleted: true, deletedAt: now } : a));
+  db.anomalies = db.anomalies.map(a =>
+    a.id === id ? { ...a, deleted: true, deletedAt: now, date: now } : a
+  );
   saveDB(true);
   renderAdminAnomalies();
   renderAnomalyAlertBanner();
@@ -671,9 +675,9 @@ function importJSON(e) {
   reader.onload = () => {
     try {
       db = migrateDB(JSON.parse(reader.result));
-      saveDB(true);
+      saveDB(false);
       switchAdminTab("dash");
-      toast("Import V3 réussi");
+      toast("Import V3 chargé — utilise « Forcer l'envoi » pour écraser Sheets");
     } catch { toast("Fichier invalide"); }
   };
   reader.readAsText(file);
