@@ -1,6 +1,14 @@
 // ==========================================================================
-// Helpers UI, médias, couleurs engins & thèmes
+// Helpers UI, médias, couleurs engins, thèmes et présence multi-poste
 // ==========================================================================
+
+const UI_THEME_KEY = (typeof THEME_STORAGE_KEY !== "undefined")
+  ? THEME_STORAGE_KEY
+  : "caserne_nouvion_v5_theme";
+
+const UI_PRESENCE_KEY = (typeof PRESENCE_STORAGE_KEY !== "undefined")
+  ? PRESENCE_STORAGE_KEY
+  : "caserne_nouvion_v5_presence_v1";
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -39,6 +47,104 @@ function saveLastAgent(name) {
   if (clean) localStorage.setItem(AGENT_STORAGE_KEY, clean);
 }
 
+// --- Thème Nuit / Jour ---
+function getSavedTheme() {
+  const saved = localStorage.getItem(UI_THEME_KEY);
+  return saved === "dark" ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  const mode = theme === "dark" ? "dark" : "light";
+  if (mode === "dark") document.body.dataset.theme = "dark";
+  else delete document.body.dataset.theme;
+  localStorage.setItem(UI_THEME_KEY, mode);
+  updateThemeButton();
+}
+
+function toggleTheme() {
+  applyTheme(getSavedTheme() === "dark" ? "light" : "dark");
+  toast(getSavedTheme() === "dark" ? "Mode nuit activé" : "Mode jour activé");
+}
+
+function updateThemeButton() {
+  const btn = document.getElementById("themeToggleBtn");
+  if (!btn) return;
+  const isDark = getSavedTheme() === "dark";
+  btn.textContent = isDark ? "☀️ Jour" : "🌙 Nuit";
+  btn.setAttribute("aria-pressed", String(isDark));
+}
+
+// --- Présence / signalement multi-poste (non bloquant) ---
+function getClientId() {
+  const key = (typeof CLIENT_ID_STORAGE_KEY !== "undefined")
+    ? CLIENT_ID_STORAGE_KEY
+    : "caserne_nouvion_v5_client_id";
+  let id = localStorage.getItem(key);
+  if (!id) {
+    id = "cli_" + uid();
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+
+function loadPresenceMap() {
+  try {
+    return JSON.parse(localStorage.getItem(UI_PRESENCE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function savePresenceMap(map) {
+  localStorage.setItem(UI_PRESENCE_KEY, JSON.stringify(map));
+}
+
+function touchEnginPresence(engin, agent = "") {
+  if (!engin) return;
+  const map = loadPresenceMap();
+  const now = Date.now();
+  const clientId = getClientId();
+  map[engin] = {
+    clientId,
+    agent: String(agent || getLastAgent() || "Autre poste").trim(),
+    seenAt: now
+  };
+  // Nettoyage des entrées expirées (> 15 min)
+  for (const [k, entry] of Object.entries(map)) {
+    if (!entry || now - Number(entry.seenAt || 0) > 15 * 60 * 1000) delete map[k];
+  }
+  savePresenceMap(map);
+}
+
+function getActiveEnginPresence(engin, ttlMs = 4 * 60 * 1000) {
+  if (!engin) return null;
+  const entry = loadPresenceMap()[engin];
+  if (!entry) return null;
+  if (Date.now() - Number(entry.seenAt || 0) > ttlMs) return null;
+  if (entry.clientId === getClientId()) return null;
+  return entry;
+}
+
+function renderEnginPresenceBanner(containerId, engin) {
+  const wrap = document.getElementById(containerId);
+  if (!wrap) return;
+  const peer = getActiveEnginPresence(engin);
+  if (!peer) {
+    wrap.classList.add("hidden");
+    wrap.innerHTML = "";
+    return;
+  }
+  wrap.classList.remove("hidden");
+  wrap.innerHTML = `
+    <div class="anom-open-note" style="margin-bottom:10px;">
+      <strong>👀 Poste actif sur cet engin :</strong> ${escapeHtml(peer.agent || "Autre appareil")}
+      <span class="muted">(${formatDate(new Date(peer.seenAt).toISOString())})</span>
+      <div class="item-meta">Signalement non bloquant : vérifiez avant de valider pour éviter d'écraser une saisie.</div>
+    </div>
+  `;
+}
+
+// --- Couleurs & thèmes par engin ---
 function enginSlug(engin) {
   return String(engin || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
@@ -111,6 +217,7 @@ function applyEnginTheme(engin) {
   }
 }
 
+// --- Modales & médias ---
 function openPhotoModal(url, title = "Photo") {
   const clean = normalizePhotoUrl(url);
   if (!clean) return;
@@ -135,6 +242,11 @@ function closePhotoModal() {
   if (imgEl) imgEl.src = "";
 }
 
+document.addEventListener("DOMContentLoaded", () => {
+  applyTheme(getSavedTheme());
+  getClientId();
+});
+
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     closePhotoModal();
@@ -147,6 +259,19 @@ document.addEventListener("click", e => {
   if (!thumb) return;
   openPhotoModal(thumb.getAttribute("data-photo-src") || "", thumb.getAttribute("data-photo-title") || "Photo");
 });
+
+// Masque proprement les tuiles/vignettes dont l'image est absente
+document.addEventListener("error", e => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  const tile = img.closest(".engin-tile");
+  if (tile) {
+    tile.classList.add("no-photo");
+    img.remove();
+  } else if (img.classList.contains("item-photo")) {
+    img.classList.add("hidden");
+  }
+}, true);
 
 async function compressPhoto(fileInput, maxSide = 520, quality = 0.52, maxChars = 42000) {
   const file = fileInput?.files?.[0];
