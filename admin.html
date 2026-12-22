@@ -1,1 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nouvion-sur-Meuse — Administration</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo-wrap"><span class="brand-fallback">SP</span></div>
+      <div>
+        <h1>Nouvion-sur-Meuse</h1>
+        <div class="header-sub">
+          <span class="mode-pill">ADMIN</span>
+          <span id="syncPill" class="pill">Local</span>
+        </div>
+      </div>
+    </div>
+    <nav class="actions"><a class="btn btn-sm" href="index.html">Accueil</a></nav>
+  </header>
 
+  <main class="container">
+    <div id="anomAlertBanner" class="hidden"></div>
+
+    <section id="adminLock" class="card">
+      <h2>Déverrouillage</h2>
+      <div class="row">
+        <input id="adminPinInput" type="password" inputmode="numeric" placeholder="Code PIN">
+        <button type="button" class="btn primary" onclick="unlockAdmin()">Valider</button>
+      </div>
+    </section>
+
+    <section id="adminPanel" class="hidden">
+      <div class="chips" role="tablist">
+        <button type="button" class="chip active" data-tab="dash" onclick="switchAdminTab('dash')">Tableau de bord</button>
+        <button type="button" class="chip" data-tab="inv" onclick="switchAdminTab('inv')">Matériel</button>
+        <button type="button" class="chip" data-tab="anom" onclick="switchAdminTab('anom')">Anomalies</button>
+        <button type="button" class="chip" data-tab="suivi" onclick="switchAdminTab('suivi')">Suivi</button>
+        <button type="button" class="chip" data-tab="hist" onclick="switchAdminTab('hist')">Historique</button>
+        <button type="button" class="chip" data-tab="engins" onclick="switchAdminTab('engins')">Engins</button>
+        <button type="button" class="chip" data-tab="lots" onclick="switchAdminTab('lots')">Lots</button>
+        <button type="button" class="chip" data-tab="save" onclick="switchAdminTab('save')">Paramètres</button>
+      </div>
+
+      <div id="adminDash" class="card admin-tab">
+        <h3>Vue d'ensemble</h3>
+        <div id="adminStats" class="grid"></div>
+        <hr>
+        <h3>Par engin</h3>
+        <div id="adminEnginSummary"></div>
+      </div>
+
+      <div id="adminInv" class="card admin-tab hidden">
+        <h3>Ajouter du matériel</h3>
+        <div class="grid-2">
+          <div><label for="addEngin">Engin</label><select id="addEngin"></select></div>
+          <div><label for="addLot">Lot rattaché (optionnel)</label><select id="addLot"><option value="">Matériel fixe (hors lot)</option></select></div>
+          <div><label for="addZone">Zone / Coffre</label><input id="addZone" type="text" placeholder="Ex : Cabine, Coffre 1"></div>
+          <div><label for="addName">Nom du matériel</label><input id="addName" type="text" placeholder="Ex : ARI Dräger n°2" oninput="autoCheckAri()"></div>
+          <div>
+            <label for="addType">Type de contrôle</label>
+            <select id="addType" onchange="toggleAddTypeFields()">
+              <option value="unitaire">Unitaire</option>
+              <option value="quantite">Quantité</option>
+              <option value="pression">Pression (bars)</option>
+            </select>
+          </div>
+          <div id="addQtyWrap" class="hidden"><label for="addQty">Quantité attendue</label><input id="addQty" type="number" min="1" value="1"></div>
+          <div>
+            <label for="addFreq">Fréquence</label>
+            <select id="addFreq">
+              <option value="Hebdomadaire">Hebdomadaire</option>
+              <option value="Mensuelle">Mensuelle</option>
+              <option value="Trimestrielle">Trimestrielle</option>
+            </select>
+          </div>
+          <div><label for="addPhoto">Photo (optionnel)</label><input id="addPhoto" type="file" accept="image/*" capture="environment"></div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="addItem()">Ajouter à l'inventaire</button>
+        <hr>
+        <h3>Inventaire</h3>
+        <div class="row">
+          <select id="invFilterEngin" onchange="renderAdminInventory()"><option value="ALL">Tous les engins</option></select>
+          <input id="invSearchInput" type="search" placeholder="Rechercher..." oninput="renderAdminInventory()">
+        </div>
+        <div id="adminInvList"></div>
+      </div>
+
+      <div id="adminAnom" class="card admin-tab hidden">
+        <div class="row">
+          <h3>Anomalies</h3>
+          <select id="anomFilterStatus" onchange="renderAdminAnomalies()">
+            <option value="ALL">Toutes</option>
+            <option value="À faire">À faire</option>
+            <option value="En cours">En cours</option>
+            <option value="Géré">Géré</option>
+          </select>
+        </div>
+        <div id="adminAnomList"></div>
+      </div>
+
+      <div id="adminSuivi" class="card admin-tab hidden">
+        <div class="row">
+          <h3>Suivi matériel</h3>
+          <select id="suiviFilterStatut" onchange="renderAdminSuivi()">
+            <option value="ABSENT">Absents / Hôpital / Atelier</option>
+            <option value="ALL">Tout le matériel</option>
+          </select>
+        </div>
+        <div id="adminSuiviList"></div>
+      </div>
+
+      <div id="adminHist" class="card admin-tab hidden">
+        <h3>Historique des vérifications</h3>
+        <div id="adminHistList"></div>
+      </div>
+
+      <div id="adminEngins" class="card admin-tab hidden">
+        <h3>Ajouter un véhicule</h3>
+        <div class="row">
+          <input id="newEnginName" type="text" placeholder="Ex : VSAV 1, VLU, MPR...">
+          <button type="button" class="btn btn-primary" onclick="addEngin()">Ajouter</button>
+        </div>
+        <hr>
+        <h3>Véhicules enregistrés</h3>
+        <div id="adminEnginsList"></div>
+      </div>
+
+      <div id="adminLots" class="card admin-tab hidden">
+        <h3>Créer un lot</h3>
+        <div class="grid-2">
+          <div>
+            <label for="newLotName">Nom du lot</label>
+            <input id="newLotName" type="text" placeholder="Ex : Lot Tronçonnage">
+          </div>
+          <div>
+            <label for="newLotEngin">Véhicule affecté</label>
+            <select id="newLotEngin"></select>
+          </div>
+          <div>
+            <label for="newLotFreq">Fréquence de vérif</label>
+            <select id="newLotFreq">
+              <option value="Hebdomadaire">Hebdomadaire</option>
+              <option value="Mensuelle" selected>Mensuelle</option>
+              <option value="Trimestrielle">Trimestrielle</option>
+            </select>
+          </div>
+          <div>
+            <label for="newLotNote">Note / Indisponibilité</label>
+            <input id="newLotNote" type="text" placeholder="Ex : Tronçonneuse en révision">
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="addLot()">Ajouter le lot</button>
+        <hr>
+        <h3>Lots existants</h3>
+        <div id="adminLotsList"></div>
+      </div>
+
+      <div id="adminSave" class="card admin-tab hidden">
+        <h3>Synchronisation &amp; Sauvegardes</h3>
+        <div class="row">
+          <button type="button" class="btn btn-primary" onclick="syncFromCloud(true)">Forcer la synchro Sheets</button>
+          <button type="button" class="btn" onclick="exportJSON()">Export JSON</button>
+          <button type="button" class="btn" onclick="exportCSV()">Export CSV</button>
+          <label class="btn">Import JSON<input type="file" accept="application/json" class="hidden" onchange="importJSON(event)"></label>
+        </div>
+        <hr>
+        <h3>Sécurité (PIN Admin)</h3>
+        <div class="row">
+          <input id="newPinInput" type="password" inputmode="numeric" placeholder="Nouveau PIN (4 car. min)">
+          <button type="button" class="btn primary" onclick="updatePin()">Mettre à jour le PIN</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="photoModal" class="modal hidden" onclick="closePhotoModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <strong id="photoModalTitle">Photo</strong>
+        <button type="button" class="btn btn-sm" onclick="closePhotoModal()">✕</button>
+      </div>
+      <img id="photoModalImg" src="" alt="Aperçu photo">
+      <div class="modal-foot">
+        <a id="photoModalLink" href="#" target="_blank" rel="noopener" class="btn btn-sm">Ouvrir l'original</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
