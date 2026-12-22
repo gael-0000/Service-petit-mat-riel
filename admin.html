@@ -45,6 +45,7 @@
         <button type="button" class="chip" data-tab="suivi" onclick="switchAdminTab('suivi')">Suivi</button>
         <button type="button" class="chip" data-tab="hist" onclick="switchAdminTab('hist')">Historique</button>
         <button type="button" class="chip" data-tab="engins" onclick="switchAdminTab('engins')">Engins</button>
+        <button type="button" class="chip" data-tab="ordre" onclick="switchAdminTab('ordre')">Ordre volets</button>
         <button type="button" class="chip" data-tab="lots" onclick="switchAdminTab('lots')">Lots</button>
         <button type="button" class="chip" data-tab="save" onclick="switchAdminTab('save')">Paramètres</button>
       </div>
@@ -133,7 +134,12 @@
       </div>
 
       <div id="adminHist" class="card admin-tab hidden">
-        <h3>Historique des vérifications</h3>
+        <div class="row">
+          <h3>Historique des vérifications</h3>
+          <select id="histFilterEngin" onchange="renderAdminHistory()">
+            <option value="ALL">Tous les engins</option>
+          </select>
+        </div>
         <div id="adminHistList"></div>
       </div>
 
@@ -146,6 +152,15 @@
         <hr>
         <h3>Véhicules enregistrés</h3>
         <div id="adminEnginsList"></div>
+      </div>
+
+      <div id="adminOrdre" class="card admin-tab hidden">
+        <div class="row">
+          <h3>Ordre des volets par véhicule</h3>
+          <select id="orderEnginSelect" onchange="renderAdminSectionOrder()"></select>
+        </div>
+        <p class="muted">Les nouveaux volets non classés s'ajoutent automatiquement à la fin.</p>
+        <div id="adminOrderList"></div>
       </div>
 
       <div id="adminLots" class="card admin-tab hidden">
