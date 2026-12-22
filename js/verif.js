@@ -1,5 +1,5 @@
 // ==========================================================================
-// Moteur de vérification V3 : volets, sacs/sous-parties, *, INTER & reprise
+// Moteur de vérification V3 : volets, sacs/appareils/sous-parties, *, INTER & reprise
 // ==========================================================================
 
 let activeEngin = "";
@@ -16,7 +16,9 @@ document.addEventListener("DOMContentLoaded", () => {
   syncFromCloud(false).then(() => {
     renderEnginsGrid();
     if (resumeInter) {
-      const pending = (db.verifSessions || []).find(s => s.status === "inter_interrompue" || s.status === "en_cours");
+      const pending = (db.verifSessions || []).find(
+        s => !s.deleted && (s.status === "inter_interrompue" || s.status === "en_cours")
+      );
       if (pending) openVerifForEngin(pending.engin, pending.id);
     } else if (enginParam) {
       openVerifForEngin(enginParam);
@@ -48,13 +50,13 @@ function renderEnginsGrid() {
 
 function findOpenSessionForEngin(engin) {
   return (db.verifSessions || []).find(
-    s => s.engin === engin && (s.status === "en_cours" || s.status === "inter_interrompue")
+    s => !s.deleted && s.engin === engin && (s.status === "en_cours" || s.status === "inter_interrompue")
   ) || null;
 }
 
 function getOrCreateSession(engin, sessionId = null) {
   if (sessionId) {
-    const existing = (db.verifSessions || []).find(s => s.id === sessionId);
+    const existing = (db.verifSessions || []).find(s => !s.deleted && s.id === sessionId);
     if (existing) return existing;
   }
   const open = findOpenSessionForEngin(engin);
@@ -76,7 +78,9 @@ function getOrCreateSession(engin, sessionId = null) {
     validatedSections: {},
     vehicleDraft: null,
     itemDrafts: {},
-    interNote: ""
+    interNote: "",
+    deleted: false,
+    deletedAt: null
   };
   db.verifSessions.unshift(sess);
   saveDB(false);
@@ -94,10 +98,18 @@ function buildSectionsForEngin(engin) {
   const vehicleSection = { id: "sec_vehicule", orderKey: "__vehicle__", title: "Contrôle véhicule", kind: "vehicle", groups: [] };
 
   const fixedByZone = new Map();
+  const appareilsMap = new Map();
   const sacsMap = new Map();
 
   for (const item of items) {
-    if (item.emplacementType === "sac" || item.sac) {
+    if (item.emplacementType === "appareil") {
+      const appName = (item.sac || item.zone || "Appareil").trim();
+      const sub = (item.sousPartie || "Général").trim();
+      if (!appareilsMap.has(appName)) appareilsMap.set(appName, new Map());
+      const subMap = appareilsMap.get(appName);
+      if (!subMap.has(sub)) subMap.set(sub, []);
+      subMap.get(sub).push(item);
+    } else if (item.emplacementType === "sac" || item.sac) {
       const sacName = (item.sac || "Sac principal").trim();
       const sub = (item.sousPartie || "Général").trim();
       if (!sacsMap.has(sacName)) sacsMap.set(sacName, new Map());
@@ -120,6 +132,20 @@ function buildSectionsForEngin(engin) {
       title: zone,
       kind: "items",
       groups: [{ label: "", items: list }]
+    });
+  }
+
+  for (const [appName, subMap] of appareilsMap.entries()) {
+    const groups = [];
+    for (const [sub, list] of subMap.entries()) {
+      groups.push({ label: subMap.size > 1 ? sub : "", items: list });
+    }
+    rawSections.push({
+      id: `sec_app_${enginSlug(appName)}`,
+      orderKey: `Appareil — ${appName}`,
+      title: `Appareil — ${appName}`,
+      kind: "items",
+      groups
     });
   }
 
@@ -203,7 +229,7 @@ window.addEventListener("visibilitychange", () => {
   if (document.hidden && activeSession) {
     captureDraftsToSession();
     activeSession.updatedAt = new Date().toISOString();
-    saveDB(true);
+    saveDB(false);
   }
 });
 
