@@ -697,10 +697,48 @@ function downloadFile(filename, content, type) {
   a.click();
 }
 
-function exportJSON() {
-  downloadFile(`sauvegarde_v3_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(db, null, 2), "application/json");
+function exportCSV() {
+  const rows = [
+    ["Engin", "Type", "Sac", "Sous-partie", "Zone", "Matériel", "Statut", "Dernière vérif"],
+    ...(db.items || [])
+      .filter(i => !i.deleted)
+      .map(i => [
+        i.engin || "",
+        i.emplacementType || "",
+        i.sac || "",
+        i.sousPartie || "",
+        i.zone || "",
+        i.name || "",
+        i.statut || "Présent",
+        formatDate(i.lastCheck)
+      ])
+  ];
+  const csv = rows
+    .map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"))
+    .join("\n");
+  downloadFile(
+    `inventaire_v3_${new Date().toISOString().slice(0, 10)}.csv`,
+    "\uFEFF" + csv,
+    "text/csv;charset=utf-8;"
+  );
+  toast("Export CSV téléchargé");
 }
 
-function exportCSV() {
-  const rows = [["Engin", "Type", "Sac", "Sous-partie", "Zone", "Matériel", "Statut", "Dernière vérif"]];
-  db.items.filter(i => !i.deleted).forEach(i => rows.push([i.engin, i.emplacementType, i.sac, i.sousPartie, i.zone, i.name, i.statut, formatDate(i.last
+async function importJSON(event) {
+  const input = event?.target;
+  const file = input?.files?.[0];
+  if (!file) return;
+  try {
+    const raw = await file.text();
+    const parsed = JSON.parse(raw);
+    db = migrateDB(parsed);
+    saveDB(true);
+    renderAnomalyAlertBanner();
+    switchAdminTab("dash");
+    toast("Import JSON effectué");
+  } catch {
+    toast("Fichier JSON invalide");
+  } finally {
+    if (input) input.value = "";
+  }
+}
