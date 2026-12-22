@@ -55,6 +55,44 @@ function switchAdminTab(tab) {
   if (tab === "lots") { populateAdminEnginSelects(); renderAdminLots(); }
 }
 
+// Vérifie si une session a une progression réelle (évite d'afficher les en_cours vides)
+function hasAdminSessionProgress(s) {
+  if (!s || s.deleted) return false;
+  if (s.status === "inter_interrompue" || s.status === "validee") return true;
+  if (Object.keys(s.validatedSections || {}).length > 0) return true;
+  if (String(s.interNote || "").trim()) return true;
+
+  const hasItemDraft = Object.values(s.itemDrafts || {}).some(d => {
+    if (!d) return false;
+    const hasComment = Boolean(d.comment && String(d.comment).trim());
+    const hasPressure = d.pressure !== undefined && d.pressure !== null && String(d.pressure).trim() !== "";
+    return d.status === "Anomalie" || hasComment || hasPressure;
+  });
+  if (hasItemDraft) return true;
+
+  const v = s.vehicleDraft;
+  if (!v) return false;
+  return Boolean(
+    (v.comment && String(v.comment).trim()) ||
+    (v.niveaux && v.niveaux !== "OK") ||
+    (v.eclairage && v.eclairage !== "OK") ||
+    (v.gyro && v.gyro !== "OK") ||
+    (v.adblue && v.adblue !== "OK") ||
+    (v.carburant && v.carburant !== "Plein (4/4)")
+  );
+}
+
+// Sessions pertinentes côté admin (exclut les en_cours vides, archivées ou annulées)
+function getAdminRelevantSessions(includeValidated = true) {
+  return (db.verifSessions || []).filter(s => {
+    if (!s || s.deleted) return false;
+    if (s.status === "archivee" || s.status === "annulee") return false;
+    if (s.status === "validee") return includeValidated;
+    if (s.status === "inter_interrompue") return true;
+    return s.status === "en_cours" && hasAdminSessionProgress(s);
+  });
+}
+
 function renderAnomalyAlertBanner() {
   const wrap = document.getElementById("anomAlertBanner");
   if (!wrap) return;
@@ -75,7 +113,7 @@ function renderAdminDash() {
   const activeItems = (db.items || []).filter(i => !i.deleted);
   const activeAnom = (db.anomalies || []).filter(a => !a.deleted);
   const openAnom = activeAnom.filter(a => a.status !== "Géré").length;
-  const openInter = (db.verifSessions || []).filter(s => !s.deleted && s.status !== "validee" && s.status !== "archivee").length;
+  const openInter = getAdminRelevantSessions(false).length;
   if (statsEl) {
     statsEl.innerHTML = `
       <div class="stat-box"><strong>${activeItems.length}</strong><span>Matériels</span></div>
@@ -323,12 +361,13 @@ function renderAdminAnomalies() {
 function renderAdminInter() {
   const wrap = document.getElementById("adminInterList");
   if (!wrap) return;
-  const list = (db.verifSessions || []).filter(s => !s.deleted && s.status !== "archivee");
+  const list = getAdminRelevantSessions(true);
   wrap.innerHTML = list.length ? list.map(s => {
     const done = Object.keys(s.validatedSections || {}).length;
+    const badgeCls = s.status === "validee" ? "badge-ok" : s.status === "inter_interrompue" ? "badge-warn" : "badge-blue";
     return `
       <div class="item-row">
-        <strong>${escapeHtml(s.engin)}</strong> <span class="badge ${s.status === "validee" ? "badge-ok" : "badge-warn"}">${escapeHtml(s.status)}</span>
+        <strong>${escapeHtml(s.engin)}</strong> <span class="badge ${badgeCls}">${escapeHtml(s.status)}</span>
         <div class="item-meta">${done} volet(s) validé(s) • Dernier agent : ${escapeHtml(s.lastAgent || "-")} • ${formatDate(s.updatedAt)}</div>
         ${s.interNote ? `<div class="item-meta">Motif : ${escapeHtml(s.interNote)}</div>` : ""}
         <div class="row-actions">
@@ -444,7 +483,7 @@ function renderAdminHistory() {
         <div class="item-meta" style="padding:4px 0;border-top:1px solid rgba(0,0,0,.06);">
           <strong>${escapeHtml(c.itemName)}</strong>
           <span class="badge ${stCls}">${escapeHtml(c.status)}</span>
-          • ${escapeHtml(c.zone || "-")} • ${formatDate(c.date)}
+- ${escapeHtml(c.zone || "-")} • ${formatDate(c.date)}
         </div>
       `;
     }).join("");
@@ -664,21 +703,4 @@ function exportJSON() {
 
 function exportCSV() {
   const rows = [["Engin", "Type", "Sac", "Sous-partie", "Zone", "Matériel", "Statut", "Dernière vérif"]];
-  db.items.filter(i => !i.deleted).forEach(i => rows.push([i.engin, i.emplacementType, i.sac, i.sousPartie, i.zone, i.name, i.statut, formatDate(i.lastCheck)]));
-  downloadFile(`inventaire_v3_${new Date().toISOString().slice(0, 10)}.csv`, "\uFEFF" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n"), "text/csv;charset=utf-8;");
-}
-
-function importJSON(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      db = migrateDB(JSON.parse(reader.result));
-      saveDB(false);
-      switchAdminTab("dash");
-      toast("Import V3 chargé — utilise « Forcer l'envoi » pour écraser Sheets");
-    } catch { toast("Fichier invalide"); }
-  };
-  reader.readAsText(file);
-}
+  db.items.filter(i => !i.deleted).forEach(i => rows.push([i.engin, i.emplacementType, i.sac, i.sousPartie, i.zone, i.name, i.statut, formatDate(i.last
