@@ -99,6 +99,9 @@ function mergeArraysById(localArr, cloudArr, dateFields) {
     } else if (localDelMs > cloudDelMs && localDelMs >= maxNonDelMs) {
       merged.deleted = true;
       merged.deletedAt = row.deletedAt;
+    } else if (row.deleted && !existing.deleted) {
+      merged.deleted = true;
+      merged.deletedAt = row.deletedAt || new Date().toISOString();
     }
 
     if (row._localOnly) merged._localOnly = true;
@@ -204,7 +207,11 @@ async function syncFromCloud(showToast) {
     if (showToast) toast("Mode local actif");
     return;
   }
+  const hadQueue = pendingQueue.length > 0;
   await flushQueue();
+  if (hadQueue) {
+    await new Promise(r => setTimeout(r, 1500));
+  }
   updateSyncBadge("Synchro...");
   try {
     const res = await fetch(SHEET_API_URL, { cache: "no-store" });
@@ -262,7 +269,34 @@ async function pushToCloud(showToast) {
   }
 }
 
-window.addEventListener("online", () => flushQueue().then(() => syncFromCloud(false)));
+async function forcePushToCloud() {
+  if (!SHEET_API_URL) { toast("Aucune URL Apps Script"); return; }
+  if (!isAdmin || !adminToken) { toast("Connexion Admin requise"); return; }
+  if (!confirm("Forcer l'envoi vers Google Sheets et écraser l'état actuel du classeur avec cet appareil ?")) return;
+
+  const payload = {
+    ...buildSyncPayload(true),
+    forceReplace: true
+  };
+  updateSyncBadge("Force...");
+  try {
+    await fetch(SHEET_API_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    toast("Envoi forcé lancé — synchro dans 4 s");
+    setTimeout(() => syncFromCloud(true), 4000);
+  } catch {
+    toast("Échec de l'envoi forcé");
+    updateSyncBadge("Erreur");
+  }
+}
+
+window.addEventListener("online", () => {
+  flushQueue().then(() => setTimeout(() => syncFromCloud(false), 1500));
+});
 window.addEventListener("offline", () => updateSyncBadge());
 
 // Règles métier communes
