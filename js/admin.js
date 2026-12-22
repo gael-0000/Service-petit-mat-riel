@@ -45,7 +45,7 @@ function switchAdminTab(tab) {
     document.getElementById("admin" + t.charAt(0).toUpperCase() + t.slice(1))?.classList.toggle("hidden", t !== tab);
   });
   if (tab === "dash") renderAdminDash();
-  if (tab === "inv") { populateAdminEnginSelects(); populateAdminLotSelects(); renderAdminInventory(); }
+  if (tab === "inv") { populateAdminEnginSelects(); populateAdminLotSelects(); toggleAddEmplacementFields(); renderAdminInventory(); }
   if (tab === "anom") renderAdminAnomalies();
   if (tab === "inter") renderAdminInter();
   if (tab === "suivi") renderAdminSuivi();
@@ -70,7 +70,7 @@ function renderAdminDash() {
   const activeItems = (db.items || []).filter(i => !i.deleted);
   const activeAnom = (db.anomalies || []).filter(a => !a.deleted);
   const openAnom = activeAnom.filter(a => a.status !== "Géré").length;
-  const openInter = (db.verifSessions || []).filter(s => s.status !== "validee").length;
+  const openInter = (db.verifSessions || []).filter(s => !s.deleted && s.status !== "validee" && s.status !== "archivee").length;
   if (statsEl) {
     statsEl.innerHTML = `
       <div class="stat-box"><strong>${activeItems.length}</strong><span>Matériels</span></div>
@@ -87,12 +87,22 @@ function renderAdminDash() {
   }
 }
 
-// --- 2. Inventaire V3 (coffres, sacs, sous-parties & suppression douce) ---
+// --- 2. Inventaire V3 (coffres, sacs, appareils, sous-parties & suppression douce) ---
 function toggleAddEmplacementFields() {
   const type = document.getElementById("addEmplacementType")?.value || "coffre";
-  const isSac = type === "sac";
-  document.getElementById("addSacWrap")?.classList.toggle("hidden", !isSac);
-  document.getElementById("addSousPartieWrap")?.classList.toggle("hidden", !isSac);
+  const isGrouped = type === "sac" || type === "appareil";
+  const sacLabel = document.getElementById("addSacLabel");
+  const sacInput = document.getElementById("addSac");
+  const subLabel = document.getElementById("addSousPartieLabel");
+  const subInput = document.getElementById("addSousPartie");
+
+  if (sacLabel) sacLabel.textContent = type === "appareil" ? "Nom de l'appareil" : "Nom du sac";
+  if (sacInput) sacInput.placeholder = type === "appareil" ? "Ex : MEDUCORE, Aspirateur mucosités" : "Ex : Sac Secours, Sac O2";
+  if (subLabel) subLabel.textContent = type === "appareil" ? "Accessoire / Sous-partie" : "Sous-partie / Poche";
+  if (subInput) subInput.placeholder = type === "appareil" ? "Ex : Câbles ECG, SpO2, Batterie" : "Ex : Bilan, Trauma, Voies aériennes";
+
+  document.getElementById("addSacWrap")?.classList.toggle("hidden", !isGrouped);
+  document.getElementById("addSousPartieWrap")?.classList.toggle("hidden", !isGrouped);
 }
 
 function autoCheckAri() {
@@ -111,8 +121,10 @@ async function addItem() {
   const name = (document.getElementById("addName")?.value || "").trim();
   if (!name) { toast("Nom requis"); return; }
   const empType = document.getElementById("addEmplacementType")?.value || "coffre";
-  const sac = empType === "sac" ? (document.getElementById("addSac")?.value || "").trim() || "Sac principal" : "";
-  const sousPartie = empType === "sac" ? (document.getElementById("addSousPartie")?.value || "").trim() : "";
+  const isGrouped = empType === "sac" || empType === "appareil";
+  const defaultGroup = empType === "appareil" ? "Appareil" : "Sac principal";
+  const sac = isGrouped ? (document.getElementById("addSac")?.value || "").trim() || defaultGroup : "";
+  const sousPartie = isGrouped ? (document.getElementById("addSousPartie")?.value || "").trim() : "";
   const zone = (document.getElementById("addZone")?.value || "").trim() || (sac || "Général");
   const photo = await compressPhoto(document.getElementById("addPhoto"));
 
@@ -157,8 +169,9 @@ function renderAdminInventory() {
     (!query || `${i.name} ${i.zone} ${i.sac} ${i.sousPartie} ${i.engin}`.toLowerCase().includes(query))
   );
   wrap.innerHTML = list.length ? list.map(item => {
+    const prefix = item.emplacementType === "appareil" ? "Appareil — " : (item.sac ? "Sac — " : "");
     const loc = item.sac
-      ? `${item.sac}${item.sousPartie ? ` / ${item.sousPartie}` : ""}`
+      ? `${prefix}${item.sac}${item.sousPartie ? ` / ${item.sousPartie}` : ""}`
       : item.zone;
     const photoUrl = normalizePhotoUrl(item.photo);
     return `
@@ -239,7 +252,7 @@ function renderAdminAnomalies() {
 function renderAdminInter() {
   const wrap = document.getElementById("adminInterList");
   if (!wrap) return;
-  const list = db.verifSessions || [];
+  const list = (db.verifSessions || []).filter(s => !s.deleted && s.status !== "archivee");
   wrap.innerHTML = list.length ? list.map(s => {
     const done = Object.keys(s.validatedSections || {}).length;
     return `
@@ -250,6 +263,7 @@ function renderAdminInter() {
         <div class="row-actions">
           ${s.status !== "validee" ? `<a class="btn btn-primary btn-sm" href="verif.html?engin=${encodeURIComponent(s.engin)}">Reprendre</a>` : ""}
           <button type="button" class="btn btn-secondary btn-sm" onclick="archiveSession('${escapeHtml(s.id)}')">Archiver</button>
+          <button type="button" class="btn btn-red btn-sm" onclick="cancelSession('${escapeHtml(s.id)}')">Annuler</button>
         </div>
       </div>
     `;
@@ -257,9 +271,26 @@ function renderAdminInter() {
 }
 
 function archiveSession(id) {
-  db.verifSessions = (db.verifSessions || []).filter(s => s.id !== id);
+  const now = new Date().toISOString();
+  db.verifSessions = (db.verifSessions || []).map(s =>
+    s.id === id ? { ...s, status: "archivee", deleted: true, deletedAt: now, updatedAt: now } : s
+  );
   saveDB(true);
   renderAdminInter();
+  renderAdminDash();
+  toast("Session archivée");
+}
+
+function cancelSession(id) {
+  if (!confirm("Annuler et supprimer cette session INTER ?")) return;
+  const now = new Date().toISOString();
+  db.verifSessions = (db.verifSessions || []).map(s =>
+    s.id === id ? { ...s, status: "annulee", deleted: true, deletedAt: now, updatedAt: now } : s
+  );
+  saveDB(true);
+  renderAdminInter();
+  renderAdminDash();
+  toast("Session annulée");
 }
 
 function setItemStatut(id, statut) {
@@ -293,7 +324,6 @@ function renderAdminSuivi() {
   `).join("") : `<div class="empty-state"><strong>Tout est présent</strong></div>`;
 }
 
-// Regroupe les vérifs par session (ou engin + agent + fenêtre de 2h) pour éviter le mur de lignes
 function buildHistoryGroups(checks) {
   const groups = new Map();
   const sorted = [...(checks || [])].sort((a, b) => toMs(b.date) - toMs(a.date));
@@ -392,7 +422,9 @@ function getEditableSectionOrder(engin) {
   const items = (db.items || []).filter(i => i.engin === engin && !i.deleted);
   const keys = new Set();
   for (const item of items) {
-    if (item.emplacementType === "sac" || item.sac) {
+    if (item.emplacementType === "appareil") {
+      keys.add(`Appareil — ${(item.sac || item.zone || "Appareil").trim()}`);
+    } else if (item.emplacementType === "sac" || item.sac) {
       keys.add(`Sac — ${(item.sac || "Sac principal").trim()}`);
     } else {
       keys.add((item.zone || "Général").trim() || "Général");
