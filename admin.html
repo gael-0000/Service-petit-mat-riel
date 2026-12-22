@@ -68,12 +68,19 @@
             <select id="addEmplacementType" onchange="toggleAddEmplacementFields()">
               <option value="coffre">Coffre / Zone fixe</option>
               <option value="sac">Sac</option>
+              <option value="appareil">Appareil / Équipement</option>
               <option value="autre">Autre</option>
             </select>
           </div>
           <div><label for="addZone">Zone / Coffre</label><input id="addZone" type="text" placeholder="Ex : Cellule, Coffre AVG"></div>
-          <div id="addSacWrap" class="hidden"><label for="addSac">Nom du sac</label><input id="addSac" type="text" placeholder="Ex : Sac Secours, Sac O2"></div>
-          <div id="addSousPartieWrap" class="hidden"><label for="addSousPartie">Sous-partie / Poche</label><input id="addSousPartie" type="text" placeholder="Ex : Bilan, Trauma, Voies aériennes"></div>
+          <div id="addSacWrap" class="hidden">
+            <label id="addSacLabel" for="addSac">Nom du sac</label>
+            <input id="addSac" type="text" placeholder="Ex : Sac Secours, Sac O2">
+          </div>
+          <div id="addSousPartieWrap" class="hidden">
+            <label id="addSousPartieLabel" for="addSousPartie">Sous-partie / Poche</label>
+            <input id="addSousPartie" type="text" placeholder="Ex : Bilan, Trauma, Voies aériennes">
+          </div>
           <div><label for="addName">Nom du matériel</label><input id="addName" type="text" placeholder="Ex : ARI Dräger n°2" oninput="autoCheckAri()"></div>
           <div>
             <label for="addType">Type de contrôle</label>
