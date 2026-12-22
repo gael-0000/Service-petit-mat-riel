@@ -1,1 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service Petit Matériel — Accueil</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/engins.css">
+</head>
+<body data-page="index">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo-wrap">
+        <img src="assets/ecusson-nouvion-sur-meuse.png" alt="Écusson Nouvion-sur-Meuse" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+        <span class="brand-fallback" style="display:none;">SP</span>
+      </div>
+      <div>
+        <h1>Nouvion-sur-Meuse</h1>
+        <div class="header-sub">
+          <span class="mode-pill">CASERNE V3</span>
+          <span id="syncPill" class="pill">Local</span>
+        </div>
+      </div>
+    </div>
+    <nav class="actions"><a class="btn btn-sm" href="admin.html">🔒 Admin</a></nav>
+  </header>
 
+  <main class="container">
+    <div id="interAlertBanner" class="alert-banner hidden" style="background: var(--warn-bg); border-color: #fde047; border-left-color: var(--gold); color: var(--accent);">
+      <div>
+        <strong id="interAlertText">Vérification interrompue (INTER) en attente</strong>
+        <div class="muted" id="interAlertSub">Un collègue peut reprendre là où ça s'est arrêté.</div>
+      </div>
+      <a class="btn btn-warn btn-sm" href="verif.html?resume=inter">Reprendre</a>
+    </div>
+
+    <div class="home-actions">
+      <a class="home-card" href="verif.html">
+        <div class="home-icon">✅</div>
+        <div><strong>Vérification</strong><span>Contrôle des véhicules par volets</span></div>
+      </a>
+      <a class="home-card" href="attelles.html" style="border-left-color: var(--blue);">
+        <div class="home-icon" style="background: var(--blue-bg);">🏥</div>
+        <div><strong>Attelles &amp; MID</strong><span>Prêt / retour hôpital</span></div>
+      </a>
+      <a class="home-card alert" href="alerte.html">
+        <div class="home-icon">⚠️</div>
+        <div><strong>Signaler un problème</strong><span>Remonter un défaut ou un manque</span></div>
+      </a>
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>
