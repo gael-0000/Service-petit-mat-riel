@@ -22,11 +22,14 @@
         </div>
       </div>
     </div>
-    <nav class="actions"><a class="btn btn-sm" href="admin.html">🔒 Admin</a></nav>
+    <nav class="actions">
+      <button type="button" id="themeToggleBtn" class="btn btn-sm" onclick="toggleTheme()">🌙 Nuit</button>
+      <a class="btn btn-sm" href="admin.html">🔒 Admin</a>
+    </nav>
   </header>
 
   <main class="container">
-    <div id="interAlertBanner" class="alert-banner hidden" style="background: var(--warn-bg); border-color: #fde047; border-left-color: var(--gold); color: var(--accent);">
+    <div id="interAlertBanner" class="alert-banner hidden" style="background: var(--warn-bg); border-color: rgba(146, 64, 14, 0.25); border-left-color: var(--gold); color: var(--text);">
       <div>
         <strong id="interAlertText">Vérification interrompue en attente</strong>
         <div class="muted" id="interAlertSub">Un collègue peut reprendre là où ça s'est arrêté.</div>
