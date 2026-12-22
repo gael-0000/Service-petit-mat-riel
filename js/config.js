@@ -42,7 +42,8 @@ const DEFAULT_DB = {
   items: [],
   checks: [],
   anomalies: [],
-  verifSessions: []
+  verifSessions: [],
+  sectionOrder: {}
 };
 
 function migrateItem(raw) {
@@ -79,7 +80,9 @@ function migrateItem(raw) {
     statut: item.statut || "Présent",
     statutNote: item.statutNote || "",
     statutBy: item.statutBy || "",
-    statutDate: item.statutDate || null
+    statutDate: item.statutDate || null,
+    deleted: Boolean(item.deleted),
+    deletedAt: item.deletedAt || null
   };
 }
 
@@ -106,10 +109,19 @@ function migrateDB(raw) {
     ? src.anomalies.map(a => ({
         ...a,
         status: a.status || "À faire",
-        updates: Array.isArray(a.updates) ? a.updates : []
+        updates: Array.isArray(a.updates) ? a.updates : [],
+        deleted: Boolean(a.deleted),
+        deletedAt: a.deletedAt || null
       }))
     : [];
   const verifSessions = Array.isArray(src.verifSessions) ? src.verifSessions : [];
 
-  return { engins, lots, items, checks, anomalies, verifSessions };
+  const sectionOrder =
+    src.sectionOrder && typeof src.sectionOrder === "object" && !Array.isArray(src.sectionOrder)
+      ? Object.fromEntries(
+          Object.entries(src.sectionOrder).map(([k, v]) => [k, Array.isArray(v) ? v.map(String) : []])
+        )
+      : {};
+
+  return { engins, lots, items, checks, anomalies, verifSessions, sectionOrder };
 }
