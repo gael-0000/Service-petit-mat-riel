@@ -1,1 +1,323 @@
+// ==========================================================================
+// Persistance V3, migration, synchro Sheets, auth PIN & règles métier
+// ==========================================================================
 
+let db = loadDB();
+let pendingQueue = loadQueue();
+let isAdmin = false;
+let adminToken = "";
+
+function getClientId() {
+  let id = localStorage.getItem(CLIENT_ID_KEY);
+  if (!id) {
+    id = uid();
+    localStorage.setItem(CLIENT_ID_KEY, id);
+  }
+  return id;
+}
+
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return migrateDB(DEFAULT_DB);
+    return migrateDB(JSON.parse(raw));
+  } catch {
+    return migrateDB(DEFAULT_DB);
+  }
+}
+
+function loadQueue() {
+  try {
+    const raw = localStorage.getItem(QUEUE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveQueue() {
+  localStorage.setItem(QUEUE_KEY, JSON.stringify(pendingQueue));
+  updateSyncBadge();
+}
+
+function updateSyncBadge(overrideText) {
+  const el = document.getElementById("syncPill");
+  if (!el) return;
+  const offline = !navigator.onLine;
+  el.classList.toggle("offline", offline && !SHEET_API_URL);
+  if (overrideText) {
+    el.textContent = pendingQueue.length ? `${overrideText} (${pendingQueue.length})` : overrideText;
+    return;
+  }
+  if (!SHEET_API_URL) {
+    el.textContent = pendingQueue.length ? `Local (${pendingQueue.length})` : (offline ? "Hors ligne" : "Local");
+    return;
+  }
+  el.textContent = pendingQueue.length ? `En attente (${pendingQueue.length})` : (offline ? "Hors ligne" : "Sheets OK");
+}
+
+function saveDB(syncCloud = true) {
+  db = migrateDB(db);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  if (syncCloud && SHEET_API_URL) pushToCloud(false);
+  else updateSyncBadge();
+}
+
+function toMs(v) {
+  if (!v) return 0;
+  const t = new Date(v).getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function mergeArraysById(localArr, cloudArr, dateFields) {
+  const map = new Map();
+  (cloudArr || []).forEach(row => {
+    if (row && row.id) map.set(String(row.id), { ...row });
+  });
+  (localArr || []).forEach(row => {
+    if (!row || !row.id) return;
+    const key = String(row.id);
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, { ...row });
+      return;
+    }
+    const localTs = Math.max(...dateFields.map(f => toMs(row[f])));
+    const cloudTs = Math.max(...dateFields.map(f => toMs(existing[f])));
+    map.set(key, localTs > cloudTs ? { ...existing, ...row } : { ...row, ...existing });
+  });
+  return Array.from(map.values());
+}
+
+async function authAdminWithPin(pin) {
+  const cleanPin = String(pin || "").trim();
+  if (!cleanPin) return { ok: false, error: "Code PIN requis." };
+  if (!SHEET_API_URL) return { ok: false, error: "URL Google Apps Script non configurée." };
+  try {
+    const res = await fetch(SHEET_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "verifyPin", pin: cleanPin, clientId: getClientId() })
+    });
+    const data = await res.json();
+    if (data && data.ok && data.token) {
+      adminToken = data.token;
+      isAdmin = true;
+      return { ok: true };
+    }
+    return { ok: false, error: (data && data.error) || "Code PIN incorrect." };
+  } catch {
+    return { ok: false, error: "Vérification impossible hors ligne." };
+  }
+}
+
+async function remoteUpdatePin(newPin) {
+  const cleanPin = String(newPin || "").trim();
+  if (cleanPin.length < 4) return { ok: false, error: "4 caractères minimum." };
+  if (!SHEET_API_URL || !adminToken) return { ok: false, error: "Session Admin requise." };
+  try {
+    const res = await fetch(SHEET_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "updatePin", token: adminToken, newPin: cleanPin, clientId: getClientId() })
+    });
+    const data = await res.json();
+    return data && data.ok ? { ok: true } : { ok: false, error: (data && data.error) || "Erreur PIN." };
+  } catch {
+    return { ok: false, error: "Impossible de joindre le serveur." };
+  }
+}
+
+function buildSyncPayload(includeEngins = isAdmin) {
+  const isSafePhoto = p => {
+    if (!p) return "";
+    const s = String(p);
+    if (s.startsWith("http://") || s.startsWith("https://")) return s;
+    return s.length <= 180000 ? s : "";
+  };
+  return {
+    action: "sync",
+    token: adminToken || "",
+    clientId: getClientId(),
+    engins: includeEngins && Array.isArray(db.engins) ? db.engins : [],
+    lots: includeEngins && Array.isArray(db.lots) ? db.lots : undefined,
+    items: (db.items || []).map(i => ({ ...i, photo: isSafePhoto(i.photo) })),
+    checks: db.checks || [],
+    anomalies: (db.anomalies || []).map(a => ({ ...a, photo: isSafePhoto(a.photo) })),
+    verifSessions: db.verifSessions || []
+  };
+}
+
+async function flushQueue() {
+  if (!SHEET_API_URL || !pendingQueue.length || !navigator.onLine) return;
+  const remaining = [];
+  for (const job of pendingQueue) {
+    try {
+      await fetch(SHEET_API_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ ...job, token: adminToken || job.token || "" })
+      });
+    } catch {
+      remaining.push(job);
+    }
+  }
+  pendingQueue = remaining;
+  saveQueue();
+}
+
+async function syncFromCloud(showToast) {
+  if (!SHEET_API_URL) {
+    updateSyncBadge();
+    if (showToast) toast("Mode local actif");
+    return;
+  }
+  await flushQueue();
+  updateSyncBadge("Synchro...");
+  try {
+    const res = await fetch(SHEET_API_URL, { cache: "no-store" });
+    const cloud = await res.json();
+    if (cloud && Array.isArray(cloud.items)) {
+      const migratedCloud = migrateDB(cloud);
+      db = migrateDB({
+        engins: migratedCloud.engins.length ? migratedCloud.engins : db.engins,
+        lots: migratedCloud.lots.length ? migratedCloud.lots : db.lots,
+        items: mergeArraysById(db.items, migratedCloud.items, ["lastCheck", "statutDate"]),
+        checks: mergeArraysById(db.checks, migratedCloud.checks, ["date"]),
+        anomalies: mergeArraysById(db.anomalies, migratedCloud.anomalies, ["date"]),
+        verifSessions: mergeArraysById(db.verifSessions, migratedCloud.verifSessions, ["updatedAt"])
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      updateSyncBadge("Sheets OK");
+      if (showToast) toast("Données synchronisées");
+    }
+  } catch (err) {
+    console.error("syncFromCloud error:", err);
+    updateSyncBadge("Hors ligne");
+    if (showToast) toast("Erreur synchro : réseau");
+  }
+}
+
+async function pushToCloud(showToast) {
+  if (!SHEET_API_URL) return;
+  const payload = buildSyncPayload(isAdmin);
+  if (!navigator.onLine) {
+    pendingQueue.push(payload);
+    saveQueue();
+    if (showToast) toast("Hors ligne : mis en file d'attente");
+    return;
+  }
+  updateSyncBadge("Envoi...");
+  try {
+    await fetch(SHEET_API_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    await flushQueue();
+    updateSyncBadge("Sheets OK");
+    if (showToast) toast("Envoyé vers Sheets");
+  } catch {
+    pendingQueue.push(payload);
+    saveQueue();
+    if (showToast) toast("Envoi différé (file d'attente)");
+  }
+}
+
+window.addEventListener("online", () => flushQueue().then(() => syncFromCloud(false)));
+window.addEventListener("offline", () => updateSyncBadge());
+
+// --- Règles métier communes ---
+function isEnginActif(val) {
+  if (val === false || val === 0) return false;
+  if (typeof val === "string") {
+    const s = val.trim().toLowerCase();
+    if (["false", "0", "non", "inactif"].includes(s)) return false;
+  }
+  return true;
+}
+
+function getEnginsList() {
+  if (Array.isArray(db.engins) && db.engins.length) {
+    return [...db.engins]
+      .filter(e => isEnginActif(e.actif))
+      .sort((a, b) => (Number(a.ordre) || 999) - (Number(b.ordre) || 999))
+      .map(e => String(e.nom || e.id || "").trim())
+      .filter(Boolean);
+  }
+  return ENGINS;
+}
+
+function getLotsForEngin(engin) {
+  const target = String(engin || "").trim().toLowerCase();
+  return (db.lots || []).filter(l => String(l.engin || "").trim().toLowerCase() === target);
+}
+
+function getFreqDays(freq) {
+  const f = String(freq || "").toLowerCase();
+  if (f.startsWith("hebdo")) return 7;
+  if (f.startsWith("mens")) return 30;
+  if (f.startsWith("trim")) return 90;
+  return 14;
+}
+
+function isItemOverdue(item) {
+  if (!item || !item.lastCheck) return true;
+  const ts = toMs(item.lastCheck);
+  if (!ts) return true;
+  return (Date.now() - ts) > getFreqDays(item.freq) * 24 * 3600 * 1000;
+}
+
+function getLotStatus(lot) {
+  if (!lot) return { label: "Inconnu", cls: "badge-warn" };
+  if (!isEnginActif(lot.actif)) return { label: "Indisponible", cls: "badge-bad" };
+  const items = (db.items || []).filter(i => i.lotId === lot.id);
+  if (!items.length) return { label: "Vide", cls: "badge-warn" };
+  if (items.some(i => !i.lastCheck)) return { label: "À vérifier", cls: "badge-warn" };
+  const oldestTs = Math.min(...items.map(i => toMs(i.lastCheck)));
+  if (!oldestTs || (Date.now() - oldestTs) > getFreqDays(lot.freq) * 24 * 3600 * 1000) {
+    return { label: "En retard", cls: "badge-bad" };
+  }
+  return { label: "À jour", cls: "badge-ok" };
+}
+
+function isAriItem(item) { return item.type === "pression" || /\bari\b/i.test(item.name || ""); }
+function isHospitalEligible(item) { return /\b(atelle|attelle|mid)\b/i.test(`${item.name || ""} ${item.zone || ""}`); }
+function isHospitalSupport(engin) {
+  const e = String(engin || "").trim().toLowerCase();
+  return e === "vsav" || e === "lot iups" || e === "iups";
+}
+function hasAdblue(engin) {
+  const s = enginSlug(engin);
+  return s.includes("vsav") || s.includes("fpt") || s.includes("fourgon") || s.includes("mpr");
+}
+
+function isItemAvailableForVerif(item) {
+  if (!item) return false;
+  const statut = String(item.statut || "Présent").trim().toLowerCase();
+  if (statut !== "présent" && statut !== "present") return false;
+  if (item.lotId) {
+    const lot = (db.lots || []).find(l => l.id === item.lotId);
+    if (lot && !isEnginActif(lot.actif)) return false;
+  }
+  return true;
+}
+
+function getOpenAnomalyForItem(itemId) {
+  if (!itemId) return null;
+  return (db.anomalies || []).find(a => a.itemId === itemId && a.status !== "Géré") || null;
+}
+
+function normalizePhotoUrl(url) {
+  if (!url) return "";
+  const s = String(url).trim();
+  if (s.startsWith("data:image/")) return s;
+  const mUc = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (s.includes("drive.google.com") && mUc) return `https://drive.google.com/thumbnail?id=${mUc[1]}&sz=w1200`;
+  const mFile = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (mFile) return `https://drive.google.com/thumbnail?id=${mFile[1]}&sz=w1200`;
+  return s;
+}
