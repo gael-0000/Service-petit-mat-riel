@@ -1,3 +1,8 @@
+// ==========================================================================
+// Administration V3 — PIN, onglets, inventaire, anomalies, INTER, lots & exports
+// ==========================================================================
+
+// --- 0. Initialisation & authentification PIN ---
 document.addEventListener("DOMContentLoaded", () => {
   updateSyncBadge();
   syncFromCloud(false).then(() => {
@@ -22,6 +27,7 @@ async function unlockAdmin() {
     switchAdminTab("dash");
     return;
   }
+  // Verrouillage progressif côté client après 5 échecs (en plus du cache Apps Script)
   const fails = Number(localStorage.getItem(PIN_FAIL_KEY) || 0) + 1;
   localStorage.setItem(PIN_FAIL_KEY, String(fails));
   if (fails >= 5) {
@@ -32,6 +38,7 @@ async function unlockAdmin() {
   }
 }
 
+// --- 1. Navigation onglets & tableau de bord ---
 function switchAdminTab(tab) {
   renderAnomalyAlertBanner();
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
@@ -51,7 +58,7 @@ function switchAdminTab(tab) {
 function renderAnomalyAlertBanner() {
   const wrap = document.getElementById("anomAlertBanner");
   if (!wrap) return;
-  const count = (db.anomalies || []).filter(a => a.status === "À faire").length;
+  const count = (db.anomalies || []).filter(a => !a.deleted && a.status === "À faire").length;
   if (!count) { wrap.classList.add("hidden"); wrap.innerHTML = ""; return; }
   wrap.classList.remove("hidden");
   wrap.innerHTML = `<div class="alert-banner"><div><strong>⚠️ ${count} anomalie(s) à traiter</strong></div><button type="button" class="btn btn-red btn-sm" onclick="switchAdminTab('anom')">Voir</button></div>`;
@@ -60,24 +67,27 @@ function renderAnomalyAlertBanner() {
 function renderAdminDash() {
   const statsEl = document.getElementById("adminStats");
   const sumEl = document.getElementById("adminEnginSummary");
-  const openAnom = (db.anomalies || []).filter(a => a.status !== "Géré").length;
+  const activeItems = (db.items || []).filter(i => !i.deleted);
+  const activeAnom = (db.anomalies || []).filter(a => !a.deleted);
+  const openAnom = activeAnom.filter(a => a.status !== "Géré").length;
   const openInter = (db.verifSessions || []).filter(s => s.status !== "validee").length;
   if (statsEl) {
     statsEl.innerHTML = `
-      <div class="stat-box"><strong>${db.items.length}</strong><span>Matériels</span></div>
+      <div class="stat-box"><strong>${activeItems.length}</strong><span>Matériels</span></div>
       <div class="stat-box"><strong>${openAnom}</strong><span>Anomalies ouvertes</span></div>
       <div class="stat-box"><strong>${openInter}</strong><span>INTER / en cours</span></div>
     `;
   }
   if (sumEl) {
     sumEl.innerHTML = getEnginsList().map(e => {
-      const count = db.items.filter(i => i.engin === e).length;
-      const anom = db.anomalies.filter(a => a.engin === e && a.status !== "Géré").length;
+      const count = activeItems.filter(i => i.engin === e).length;
+      const anom = activeAnom.filter(a => a.engin === e && a.status !== "Géré").length;
       return `<div class="engin-line"><strong>${escapeHtml(e)}</strong><span class="muted">${count} item(s) • ${anom ? `<span class="badge badge-bad">${anom}</span>` : `<span class="badge badge-ok">RAS</span>`}</span></div>`;
     }).join("");
   }
 }
 
+// --- 2. Inventaire V3 (coffres, sacs, sous-parties & suppression douce) ---
 function toggleAddEmplacementFields() {
   const type = document.getElementById("addEmplacementType")?.value || "coffre";
   const isSac = type === "sac";
@@ -119,7 +129,9 @@ async function addItem() {
     expectedQty: parseInt(document.getElementById("addQty")?.value, 10) || 1,
     freq: document.getElementById("addFreq")?.value || "Hebdomadaire",
     photo,
-    statut: "Présent"
+    statut: "Présent",
+    deleted: false,
+    deletedAt: null
   }));
   saveDB(true);
   toast("Ajouté à l'inventaire");
@@ -128,7 +140,9 @@ async function addItem() {
 
 function deleteItem(id) {
   if (!isAdmin || !confirm("Retirer ce matériel ?")) return;
-  db.items = db.items.filter(i => i.id !== id);
+  // Soft-delete horodaté pour éviter la résurrection lors de la fusion Sheets
+  const now = new Date().toISOString();
+  db.items = db.items.map(i => (i.id === id ? { ...i, deleted: true, deletedAt: now } : i));
   saveDB(true);
   renderAdminInventory();
 }
@@ -139,6 +153,7 @@ function renderAdminInventory() {
   const wrap = document.getElementById("adminInvList");
   if (!wrap) return;
   const list = db.items.filter(i =>
+    !i.deleted &&
     (filter === "ALL" || i.engin === filter) &&
     (!query || `${i.name} ${i.zone} ${i.sac} ${i.sousPartie} ${i.engin}`.toLowerCase().includes(query))
   );
@@ -163,6 +178,7 @@ function renderAdminInventory() {
   }).join("") : `<div class="empty-state"><strong>Aucun résultat</strong></div>`;
 }
 
+// --- 3. Anomalies, suivi terrain & sessions INTER ---
 function setAnomStatus(id, status) {
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
@@ -182,237 +198,21 @@ function saveAnomNote(id) {
   toast("Note enregistrée");
 }
 
+function deleteAnomaly(id) {
+  if (!isAdmin || !confirm("Supprimer définitivement cette anomalie ?")) return;
+  // Soft-delete horodaté pour bloquer la réapparition après synchro
+  const now = new Date().toISOString();
+  db.anomalies = db.anomalies.map(a => (a.id === id ? { ...a, deleted: true, deletedAt: now } : a));
+  saveDB(true);
+  renderAdminAnomalies();
+  renderAnomalyAlertBanner();
+}
+
 function renderAdminAnomalies() {
   const filter = document.getElementById("anomFilterStatus")?.value || "ALL";
   const wrap = document.getElementById("adminAnomList");
   if (!wrap) return;
-  const list = filter === "ALL" ? db.anomalies : db.anomalies.filter(a => a.status === filter);
+  const active = (db.anomalies || []).filter(a => !a.deleted);
+  const list = filter === "ALL" ? active : active.filter(a => a.status === filter);
   wrap.innerHTML = list.length ? list.map(a => {
-    const bClass = a.status === "Géré" ? "badge-ok" : a.status === "En cours" ? "badge-warn" : "badge-bad";
-    const updatesHtml = (a.updates || []).map(u => `<div class="item-meta">↳ ${formatDate(u.date)} (${escapeHtml(u.agent)}) [${escapeHtml(u.mode)}] : ${escapeHtml(u.note)}</div>`).join("");
-    return `
-      <div class="item-row">
-        <strong>${escapeHtml(a.itemName)}</strong> <span class="badge ${bClass}">${escapeHtml(a.status)}</span>
-        <div class="item-meta">${escapeHtml(a.engin)} • ${escapeHtml(a.zone)} • ${formatDate(a.date)} (${escapeHtml(a.agent)})</div>
-        <p style="margin:6px 0 0;">${escapeHtml(a.comment)}</p>
-        ${updatesHtml}
-        <div class="anom-followup">
-          <textarea id="anomNote_${escapeHtml(a.id)}" placeholder="Note de suivi...">${escapeHtml(a.adminNote || "")}</textarea>
-          <div class="row-actions">
-            <button type="button" class="btn btn-red btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','À faire')">À faire</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','En cours')">En cours</button>
-            <button type="button" class="btn btn-ok btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','Géré')">Géré</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="saveAnomNote('${escapeHtml(a.id)}')">Enregistrer note</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }).join("") : `<div class="empty-state"><strong>Aucune anomalie</strong></div>`;
-}
-
-function renderAdminInter() {
-  const wrap = document.getElementById("adminInterList");
-  if (!wrap) return;
-  const list = db.verifSessions || [];
-  wrap.innerHTML = list.length ? list.map(s => {
-    const done = Object.keys(s.validatedSections || {}).length;
-    return `
-      <div class="item-row">
-        <strong>${escapeHtml(s.engin)}</strong> <span class="badge ${s.status === "validee" ? "badge-ok" : "badge-warn"}">${escapeHtml(s.status)}</span>
-        <div class="item-meta">${done} volet(s) validé(s) • Dernier agent : ${escapeHtml(s.lastAgent || "-")} • ${formatDate(s.updatedAt)}</div>
-        ${s.interNote ? `<div class="item-meta">Motif : ${escapeHtml(s.interNote)}</div>` : ""}
-        <div class="row-actions">
-          ${s.status !== "validee" ? `<a class="btn btn-primary btn-sm" href="verif.html?engin=${encodeURIComponent(s.engin)}">Reprendre</a>` : ""}
-          <button type="button" class="btn btn-secondary btn-sm" onclick="archiveSession('${escapeHtml(s.id)}')">Archiver</button>
-        </div>
-      </div>
-    `;
-  }).join("") : `<div class="empty-state"><strong>Aucune session enregistrée</strong></div>`;
-}
-
-function archiveSession(id) {
-  db.verifSessions = (db.verifSessions || []).filter(s => s.id !== id);
-  saveDB(true);
-  renderAdminInter();
-}
-
-function setItemStatut(id, statut) {
-  const item = db.items.find(i => i.id === id);
-  if (!item) return;
-  item.statut = statut;
-  item.statutNote = (document.getElementById(`suiviNote_${id}`)?.value || "").trim();
-  item.statutBy = "Admin";
-  item.statutDate = new Date().toISOString();
-  saveDB(true);
-  renderAdminSuivi();
-}
-
-function renderAdminSuivi() {
-  const wrap = document.getElementById("adminSuiviList");
-  if (!wrap) return;
-  const filter = document.getElementById("suiviFilterStatut")?.value || "ABSENT";
-  const list = db.items.filter(i => filter === "ALL" ? true : (i.statut || "Présent") !== "Présent");
-  wrap.innerHTML = list.length ? list.map(i => `
-    <div class="item-row">
-      <strong>${escapeHtml(i.name)}</strong> <span class="badge badge-warn">${escapeHtml(i.statut || "Présent")}</span>
-      <div class="item-meta">${escapeHtml(i.engin)} • ${escapeHtml(i.zone)}</div>
-      <input id="suiviNote_${escapeHtml(i.id)}" type="text" value="${escapeHtml(i.statutNote || "")}" placeholder="Précision...">
-      <div class="row-actions">
-        <button type="button" class="btn btn-ok btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','Présent')">Présent</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','Hôpital')">Hôpital</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','En réparation')">Réparation</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','En révision')">Révision</button>
-      </div>
-    </div>
-  `).join("") : `<div class="empty-state"><strong>Tout est présent</strong></div>`;
-}
-
-function renderAdminHistory() {
-  const wrap = document.getElementById("adminHistList");
-  if (!wrap) return;
-  wrap.innerHTML = db.checks.length ? db.checks.slice(0, 80).map(c => `
-    <div class="item-row">
-      <strong>${escapeHtml(c.itemName)}</strong> <span class="badge ${c.status === "OK" ? "badge-ok" : "badge-bad"}">${escapeHtml(c.status)}</span>
-      <div class="item-meta">${escapeHtml(c.engin)} • ${escapeHtml(c.zone)} • ${formatDate(c.date)} • ${escapeHtml(c.agent)}</div>
-    </div>
-  `).join("") : `<div class="empty-state"><strong>Aucune vérification</strong></div>`;
-}
-
-function populateAdminEnginSelects() {
-  const engins = getEnginsList();
-  const addSel = document.getElementById("addEngin");
-  if (addSel) addSel.innerHTML = engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
-  const lotSel = document.getElementById("newLotEngin");
-  if (lotSel) lotSel.innerHTML = `<option value="">Non affecté</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
-  const filterSel = document.getElementById("invFilterEngin");
-  if (filterSel) filterSel.innerHTML = `<option value="ALL">Tous les engins</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
-}
-
-function populateAdminLotSelects() {
-  const sel = document.getElementById("addLot");
-  if (!sel) return;
-  sel.innerHTML = `<option value="">Matériel fixe (hors lot)</option>` + (db.lots || []).map(l =>
-    `<option value="${escapeHtml(l.id)}">${escapeHtml(l.nom)}</option>`
-  ).join("");
-}
-
-function addLot() {
-  const nom = (document.getElementById("newLotName")?.value || "").trim();
-  if (!nom) return;
-  db.lots.push({
-    id: "lot_" + uid(),
-    nom,
-    engin: document.getElementById("newLotEngin")?.value || "",
-    freq: document.getElementById("newLotFreq")?.value || "Mensuelle",
-    actif: true,
-    note: (document.getElementById("newLotNote")?.value || "").trim()
-  });
-  saveDB(true);
-  renderAdminLots();
-  populateAdminLotSelects();
-}
-
-function toggleLotActif(lotId) {
-  const lot = db.lots.find(l => l.id === lotId);
-  if (!lot) return;
-  lot.actif = !isEnginActif(lot.actif);
-  saveDB(true);
-  renderAdminLots();
-}
-
-function renderAdminLots() {
-  const wrap = document.getElementById("adminLotsList");
-  if (!wrap) return;
-  wrap.innerHTML = db.lots.length ? db.lots.map(l => {
-    const st = getLotStatus(l);
-    return `
-      <div class="item-row">
-        <strong>${escapeHtml(l.nom)}</strong> <span class="badge ${st.cls}">${escapeHtml(st.label)}</span>
-        <div class="item-meta">${escapeHtml(l.engin || "Non affecté")} • ${escapeHtml(l.freq)}</div>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleLotActif('${escapeHtml(l.id)}')">${isEnginActif(l.actif) ? "Marquer indisponible" : "Réactiver"}</button>
-      </div>
-    `;
-  }).join("") : `<div class="empty-state"><strong>Aucun lot</strong></div>`;
-}
-
-function addEngin() {
-  const input = document.getElementById("newEnginName");
-  const nom = (input?.value || "").trim();
-  if (!nom) return;
-  db.engins.push({ id: uid(), nom, actif: true, ordre: db.engins.length + 1 });
-  assignColorForEngin(nom);
-  input.value = "";
-  saveDB(true);
-  renderAdminEngins();
-  populateAdminEnginSelects();
-}
-
-function toggleEnginActif(id) {
-  const e = db.engins.find(x => x.id === id);
-  if (!e) return;
-  e.actif = !isEnginActif(e.actif);
-  saveDB(true);
-  renderAdminEngins();
-}
-
-function deleteEngin(id) {
-  const e = db.engins.find(x => x.id === id);
-  if (!e || !confirm(`Supprimer "${e.nom}" ?`)) return;
-  releaseColorForEngin(e.nom);
-  db.engins = db.engins.filter(x => x.id !== id);
-  saveDB(true);
-  renderAdminEngins();
-}
-
-function renderAdminEngins() {
-  const wrap = document.getElementById("adminEnginsList");
-  if (!wrap) return;
-  wrap.innerHTML = db.engins.map(e => `
-    <div class="engin-line">
-      <strong>${escapeHtml(e.nom)}</strong>
-      <div class="row-actions" style="margin-top:0;">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEnginActif('${escapeHtml(e.id)}')">${isEnginActif(e.actif) ? "Désactiver" : "Activer"}</button>
-        <button type="button" class="btn btn-red btn-sm" onclick="deleteEngin('${escapeHtml(e.id)}')">Supprimer</button>
-      </div>
-    </div>
-  `).join("");
-}
-
-async function updatePin() {
-  const input = document.getElementById("newPinInput");
-  const res = await remoteUpdatePin((input?.value || "").trim());
-  if (res.ok) { if (input) input.value = ""; toast("PIN mis à jour"); }
-  else toast(res.error || "Erreur PIN");
-}
-
-function downloadFile(filename, content, type) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([content], { type }));
-  a.download = filename;
-  a.click();
-}
-
-function exportJSON() {
-  downloadFile(`sauvegarde_v3_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(db, null, 2), "application/json");
-}
-
-function exportCSV() {
-  const rows = [["Engin", "Type", "Sac", "Sous-partie", "Zone", "Matériel", "Statut", "Dernière vérif"]];
-  db.items.forEach(i => rows.push([i.engin, i.emplacementType, i.sac, i.sousPartie, i.zone, i.name, i.statut, formatDate(i.lastCheck)]));
-  downloadFile(`inventaire_v3_${new Date().toISOString().slice(0, 10)}.csv`, "\uFEFF" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n"), "text/csv;charset=utf-8;");
-}
-
-function importJSON(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      db = migrateDB(JSON.parse(reader.result));
-      saveDB(true);
-      switchAdminTab("dash");
-      toast("Import V3 réussi");
-    } catch { toast("Fichier invalide"); }
-  };
-  reader.readAsText(file);
-}
+    const bClass = a.status === "Géré" ? "badge-ok" : a.status === "En cours" ? "badge-
