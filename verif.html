@@ -1,1 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nouvion-sur-Meuse — Vérification engins</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/engins.css">
+  <link rel="stylesheet" href="css/verif.css">
+</head>
+<body data-page="verif">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo-wrap">
+        <img src="assets/ecusson-nouvion-sur-meuse.png" alt="Écusson Nouvion-sur-Meuse" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+        <span class="brand-fallback" style="display:none;">SP</span>
+      </div>
+      <div>
+        <h1 id="pageTitle">Vérification</h1>
+        <div class="header-sub">
+          <span class="mode-pill">CASERNE V3</span>
+          <span id="syncPill" class="pill">Local</span>
+        </div>
+      </div>
+    </div>
+    <nav class="actions">
+      <a class="btn btn-sm" href="index.html">Accueil</a>
+    </nav>
+  </header>
 
+  <main class="container">
+    <section id="verifEnginsSection" class="card">
+      <h2>Choisir un engin</h2>
+      <div id="enginsList"></div>
+    </section>
+
+    <section id="verifSessionSection" class="hidden">
+      <div class="row" style="margin-bottom:10px;">
+        <button type="button" class="btn btn-sm" onclick="closeVerifSession()">← Engins</button>
+        <button type="button" id="btnInter" class="btn btn-warn btn-sm" onclick="openInterConfirmModal()">🚨 INTER</button>
+      </div>
+      <div id="verifContent"></div>
+    </section>
+  </main>
+
+  <div id="interConfirmModal" class="modal hidden" onclick="closeInterConfirmModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <strong>Départ en intervention (INTER)</strong>
+        <button type="button" class="btn btn-sm" onclick="closeInterConfirmModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0;">Enregistrer la vérification actuelle en statut <strong>INTER (non terminée)</strong> ? Les volets déjà validés resteront verrouillés à ton nom.</p>
+        <label for="interNote">Motif / précision (optionnel)</label>
+        <input id="interNote" type="text" placeholder="Ex : Départ VSAV 1">
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeInterConfirmModal()">Annuler</button>
+        <button type="button" class="btn btn-warn btn-sm" onclick="confirmInterDeparture()">Confirmer INTER</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="photoModal" class="modal hidden" onclick="closePhotoModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <strong id="photoModalTitle">Photo</strong>
+        <button type="button" class="btn btn-sm" onclick="closePhotoModal()">✕</button>
+      </div>
+      <img id="photoModalImg" src="" alt="Aperçu photo">
+      <div class="modal-foot">
+        <a id="photoModalLink" href="#" target="_blank" rel="noopener" class="btn btn-sm">Ouvrir l'original</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/verif.js"></script>
+</body>
+</html>
