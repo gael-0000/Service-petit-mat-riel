@@ -64,6 +64,10 @@ function migrateItem(raw) {
     }
   }
 
+  const deleted = Boolean(item.deleted);
+  const deletedAt = item.deletedAt || null;
+  const updatedAt = item.updatedAt || deletedAt || item.statutDate || item.lastCheck || null;
+
   return {
     ...item,
     engin: String(item.engin || "").trim(),
@@ -81,8 +85,9 @@ function migrateItem(raw) {
     statutNote: item.statutNote || "",
     statutBy: item.statutBy || "",
     statutDate: item.statutDate || null,
-    deleted: Boolean(item.deleted),
-    deletedAt: item.deletedAt || null
+    deleted,
+    deletedAt,
+    updatedAt
   };
 }
 
@@ -106,15 +111,32 @@ function migrateDB(raw) {
   const items = Array.isArray(src.items) ? src.items.map(migrateItem) : [];
   const checks = Array.isArray(src.checks) ? src.checks : [];
   const anomalies = Array.isArray(src.anomalies)
-    ? src.anomalies.map(a => ({
-        ...a,
-        status: a.status || "À faire",
-        updates: Array.isArray(a.updates) ? a.updates : [],
-        deleted: Boolean(a.deleted),
-        deletedAt: a.deletedAt || null
+    ? src.anomalies.map(a => {
+        const deleted = Boolean(a.deleted);
+        const deletedAt = a.deletedAt || null;
+        const updates = Array.isArray(a.updates) ? a.updates : [];
+        const lastUpdate = updates.length ? updates[updates.length - 1]?.date : null;
+        const updatedAt = a.updatedAt || deletedAt || a.resolvedAt || lastUpdate || a.date || null;
+        return {
+          ...a,
+          status: a.status || "À faire",
+          updates,
+          deleted,
+          deletedAt,
+          updatedAt,
+          resolvedAt: a.resolvedAt || null
+        };
+      })
+    : [];
+
+  const verifSessions = Array.isArray(src.verifSessions)
+    ? src.verifSessions.map(s => ({
+        ...s,
+        deleted: Boolean(s.deleted),
+        deletedAt: s.deletedAt || null,
+        updatedAt: s.updatedAt || s.deletedAt || null
       }))
     : [];
-  const verifSessions = Array.isArray(src.verifSessions) ? src.verifSessions : [];
 
   const sectionOrder =
     src.sectionOrder && typeof src.sectionOrder === "object" && !Array.isArray(src.sectionOrder)
