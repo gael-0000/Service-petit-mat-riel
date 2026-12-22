@@ -7,6 +7,7 @@ let pendingQueue = loadQueue();
 let isAdmin = false;
 let adminToken = "";
 
+// --- 0. Identifiant client & état local ---
 function getClientId() {
   let id = localStorage.getItem(CLIENT_ID_KEY);
   if (!id) {
@@ -64,6 +65,7 @@ function saveDB(syncCloud = true) {
   else updateSyncBadge();
 }
 
+// --- 1. Fusion & anti-résurrection (deletedAt prioritaire) ---
 function toMs(v) {
   if (!v) return 0;
   const t = new Date(v).getTime();
@@ -71,6 +73,7 @@ function toMs(v) {
 }
 
 function mergeArraysById(localArr, cloudArr, dateFields) {
+  const allFields = [...dateFields, "deletedAt"];
   const map = new Map();
   (cloudArr || []).forEach(row => {
     if (row && row.id) map.set(String(row.id), { ...row });
@@ -83,13 +86,15 @@ function mergeArraysById(localArr, cloudArr, dateFields) {
       map.set(key, { ...row });
       return;
     }
-    const localTs = Math.max(...dateFields.map(f => toMs(row[f])));
-    const cloudTs = Math.max(...dateFields.map(f => toMs(existing[f])));
+    const localTs = Math.max(...allFields.map(f => toMs(row[f])));
+    const cloudTs = Math.max(...allFields.map(f => toMs(existing[f])));
+    // Si deletedAt est plus récent côté local ou cloud, la suppression l'emporte
     map.set(key, localTs > cloudTs ? { ...existing, ...row } : { ...row, ...existing });
   });
   return Array.from(map.values());
 }
 
+// --- 2. Auth Admin PIN (déléguée à Apps Script) ---
 async function authAdminWithPin(pin) {
   const cleanPin = String(pin || "").trim();
   if (!cleanPin) return { ok: false, error: "Code PIN requis." };
@@ -129,6 +134,7 @@ async function remoteUpdatePin(newPin) {
   }
 }
 
+// --- 3. Synchronisation Google Sheets (avec file d'attente hors-ligne) ---
 function buildSyncPayload(includeEngins = isAdmin) {
   const isSafePhoto = p => {
     if (!p) return "";
@@ -230,7 +236,7 @@ async function pushToCloud(showToast) {
 window.addEventListener("online", () => flushQueue().then(() => syncFromCloud(false)));
 window.addEventListener("offline", () => updateSyncBadge());
 
-// --- Règles métier communes ---
+// --- 4. Règles métier communes ---
 function isEnginActif(val) {
   if (val === false || val === 0) return false;
   if (typeof val === "string") {
@@ -274,7 +280,7 @@ function isItemOverdue(item) {
 function getLotStatus(lot) {
   if (!lot) return { label: "Inconnu", cls: "badge-warn" };
   if (!isEnginActif(lot.actif)) return { label: "Indisponible", cls: "badge-bad" };
-  const items = (db.items || []).filter(i => i.lotId === lot.id);
+  const items = (db.items || []).filter(i => !i.deleted && i.lotId === lot.id);
   if (!items.length) return { label: "Vide", cls: "badge-warn" };
   if (items.some(i => !i.lastCheck)) return { label: "À vérifier", cls: "badge-warn" };
   const oldestTs = Math.min(...items.map(i => toMs(i.lastCheck)));
@@ -296,7 +302,7 @@ function hasAdblue(engin) {
 }
 
 function isItemAvailableForVerif(item) {
-  if (!item) return false;
+  if (!item || item.deleted) return false;
   const statut = String(item.statut || "Présent").trim().toLowerCase();
   if (statut !== "présent" && statut !== "present") return false;
   if (item.lotId) {
@@ -308,7 +314,7 @@ function isItemAvailableForVerif(item) {
 
 function getOpenAnomalyForItem(itemId) {
   if (!itemId) return null;
-  return (db.anomalies || []).find(a => a.itemId === itemId && a.status !== "Géré") || null;
+  return (db.anomalies || []).find(a => !a.deleted && a.itemId === itemId && a.status !== "Géré") || null;
 }
 
 function normalizePhotoUrl(url) {
