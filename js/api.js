@@ -65,7 +65,7 @@ function saveDB(syncCloud = true) {
   else updateSyncBadge();
 }
 
-// Fusion et anti-résurrection 
+// Fusion et anti-résurrection
 function toMs(v) {
   if (!v) return 0;
   const t = new Date(v).getTime();
@@ -101,6 +101,7 @@ function mergeArraysById(localArr, cloudArr, dateFields) {
       merged.deletedAt = row.deletedAt;
     }
 
+    if (row._localOnly) merged._localOnly = true;
     map.set(key, merged);
   });
   return Array.from(map.values());
@@ -154,6 +155,14 @@ function buildSyncPayload(includeEngins = isAdmin) {
     if (s.startsWith("http://") || s.startsWith("https://")) return s;
     return s.length <= 180000 ? s : "";
   };
+  const syncableSessions = (db.verifSessions || [])
+    .filter(s => s && !s._localOnly)
+    .map(s => {
+      const copy = { ...s };
+      delete copy._localOnly;
+      return copy;
+    });
+
   return {
     action: "sync",
     token: adminToken || "",
@@ -166,7 +175,7 @@ function buildSyncPayload(includeEngins = isAdmin) {
     items: (db.items || []).map(i => ({ ...i, photo: isSafePhoto(i.photo) })),
     checks: db.checks || [],
     anomalies: (db.anomalies || []).map(a => ({ ...a, photo: isSafePhoto(a.photo) })),
-    verifSessions: db.verifSessions || []
+    verifSessions: syncableSessions
   };
 }
 
@@ -256,7 +265,7 @@ async function pushToCloud(showToast) {
 window.addEventListener("online", () => flushQueue().then(() => syncFromCloud(false)));
 window.addEventListener("offline", () => updateSyncBadge());
 
-// Règles métier communes 
+// Règles métier communes
 function isEnginActif(val) {
   if (val === false || val === 0) return false;
   if (typeof val === "string") {
