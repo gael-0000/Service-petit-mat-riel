@@ -58,10 +58,15 @@ function switchAdminTab(tab) {
 function renderAnomalyAlertBanner() {
   const wrap = document.getElementById("anomAlertBanner");
   if (!wrap) return;
-  const count = (db.anomalies || []).filter(a => !a.deleted && a.status === "À faire").length;
-  if (!count) { wrap.classList.add("hidden"); wrap.innerHTML = ""; return; }
+  const active = (db.anomalies || []).filter(a => !a.deleted && a.status !== "Géré");
+  const todoCount = active.filter(a => a.status === "À faire").length;
+  const closeCount = active.filter(a => a.closeRequested).length;
+  if (!todoCount && !closeCount) { wrap.classList.add("hidden"); wrap.innerHTML = ""; return; }
+  const parts = [];
+  if (todoCount) parts.push(`${todoCount} anomalie(s) à traiter`);
+  if (closeCount) parts.push(`${closeCount} demande(s) de clôture`);
   wrap.classList.remove("hidden");
-  wrap.innerHTML = `<div class="alert-banner"><div><strong>⚠️ ${count} anomalie(s) à traiter</strong></div><button type="button" class="btn btn-red btn-sm" onclick="switchAdminTab('anom')">Voir</button></div>`;
+  wrap.innerHTML = `<div class="alert-banner"><div><strong>⚠️ ${escapeHtml(parts.join(" • "))}</strong></div><button type="button" class="btn btn-red btn-sm" onclick="switchAdminTab('anom')">Voir</button></div>`;
 }
 
 function renderAdminDash() {
@@ -190,16 +195,63 @@ function renderAdminInventory() {
   }).join("") : `<div class="empty-state"><strong>Aucun résultat</strong></div>`;
 }
 
-// Anomalies, suivi terrain & sessions INTER 
+// Anomalies, suivi terrain & sessions INTER
 function setAnomStatus(id, status) {
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
   const noteInput = document.getElementById(`anomNote_${id}`);
   if (noteInput) a.adminNote = noteInput.value.trim();
   a.status = status;
+  if (status === "Géré") {
+    a.closeRequested = false;
+    a.closeRequest = null;
+  }
   saveDB(true);
   renderAdminAnomalies();
   renderAnomalyAlertBanner();
+}
+
+function confirmCloseAnomaly(id) {
+  const a = db.anomalies.find(x => x.id === id);
+  if (!a) return;
+  const now = new Date().toISOString();
+  const req = a.closeRequest || {};
+  const noteInput = document.getElementById(`anomNote_${id}`);
+  if (noteInput) a.adminNote = noteInput.value.trim();
+  a.updates = Array.isArray(a.updates) ? a.updates : [];
+  a.updates.push({
+    date: now,
+    agent: "Admin",
+    mode: "closed",
+    note: `Clôture confirmée suite à vérif de ${req.agent || "agent"} (${formatDate(req.date)})`
+  });
+  a.status = "Géré";
+  a.closeRequested = false;
+  a.closeRequest = null;
+  saveDB(true);
+  renderAdminAnomalies();
+  renderAnomalyAlertBanner();
+  toast("Anomalie clôturée");
+}
+
+function rejectCloseAnomaly(id) {
+  const a = db.anomalies.find(x => x.id === id);
+  if (!a) return;
+  const now = new Date().toISOString();
+  a.updates = Array.isArray(a.updates) ? a.updates : [];
+  a.updates.push({
+    date: now,
+    agent: "Admin",
+    mode: "keep_open",
+    note: "Demande de clôture refusée : anomalie maintenue ouverte"
+  });
+  a.closeRequested = false;
+  a.closeRequest = null;
+  if (a.status === "Géré") a.status = "En cours";
+  saveDB(true);
+  renderAdminAnomalies();
+  renderAnomalyAlertBanner();
+  toast("Anomalie maintenue ouverte");
 }
 
 function saveAnomNote(id) {
@@ -228,11 +280,26 @@ function renderAdminAnomalies() {
   wrap.innerHTML = list.length ? list.map(a => {
     const bClass = a.status === "Géré" ? "badge-ok" : a.status === "En cours" ? "badge-warn" : "badge-bad";
     const updatesHtml = (a.updates || []).map(u => `<div class="item-meta">↳ ${formatDate(u.date)} (${escapeHtml(u.agent)}) [${escapeHtml(u.mode)}] : ${escapeHtml(u.note)}</div>`).join("");
+    const req = a.closeRequest;
+    const closeBox = (a.closeRequested && a.status !== "Géré") ? `
+      <div class="alert-banner" style="margin-top:8px;">
+        <div>
+          <strong>🔔 Demande de clôture</strong>
+          <div class="item-meta">Lors de la vérif du ${formatDate(req?.date)}, <strong>${escapeHtml(req?.agent || "un agent")}</strong> a validé la présence / état OK (${escapeHtml(req?.note || "")}). Peut-on clôturer l'anomalie ?</div>
+        </div>
+        <div class="row-actions" style="margin-top:0;">
+          <button type="button" class="btn btn-ok btn-sm" onclick="confirmCloseAnomaly('${escapeHtml(a.id)}')">Clôturer</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="rejectCloseAnomaly('${escapeHtml(a.id)}')">Garder ouverte</button>
+        </div>
+      </div>
+    ` : "";
     return `
       <div class="item-row">
         <strong>${escapeHtml(a.itemName)}</strong> <span class="badge ${bClass}">${escapeHtml(a.status)}</span>
+        ${a.closeRequested && a.status !== "Géré" ? `<span class="badge badge-warn">Clôture à confirmer</span>` : ""}
         <div class="item-meta">${escapeHtml(a.engin)} • ${escapeHtml(a.zone)} • ${formatDate(a.date)} (${escapeHtml(a.agent)})</div>
         <p style="margin:6px 0 0;">${escapeHtml(a.comment)}</p>
+        ${closeBox}
         ${updatesHtml}
         <div class="anom-followup">
           <textarea id="anomNote_${escapeHtml(a.id)}" placeholder="Note de suivi...">${escapeHtml(a.adminNote || "")}</textarea>
