@@ -328,7 +328,7 @@ function renderVerifSession() {
     const isLocked = Boolean(lockInfo);
     const bodyHtml = sec.kind === "vehicle"
       ? renderVehicleDraftHtml(activeEngin)
-      : sec.groups.map(grp => {
+      : sec.groups.map((grp, gIdx) => {
           const rows = grp.items.map(item => {
             const safeId = escapeHtml(item.id);
             const draft = activeSession.itemDrafts[item.id] || {};
@@ -342,7 +342,7 @@ function renderVerifSession() {
               ? `<span class="badge badge-warn" title="Anomalie en cours de traitement par le service">* En cours</span>`
               : "";
             const anomNote = openAnom
-              ? `<div class="anom-open-note"><strong>* Anomalie en cours de traitement par le service</strong> — ${escapeHtml(openAnom.comment)} (${formatDate(openAnom.date)})</div>`
+              ? `<div class="anom-open-note"><strong>* Anomalie en cours de traitement par le service</strong> — ${escapeHtml(openAnom.comment)} (${formatDate(openAnom.date)})${openAnom.closeRequested ? ` • <em>Clôture demandée</em>` : ""}</div>`
               : "";
 
             return `
@@ -372,7 +372,7 @@ function renderVerifSession() {
                     <select id="anomMode_${safeId}" ${isLocked ? "disabled" : ""}>
                       <option value="update" ${draft.anomMode === "update" ? "selected" : ""}>Constat identique / mise à jour</option>
                       <option value="worsened" ${draft.anomMode === "worsened" ? "selected" : ""}>Aggravation constatée</option>
-                      <option value="resolved" ${draft.anomMode === "resolved" ? "selected" : ""}>Résolu (à confirmer)</option>
+                      <option value="resolved" ${draft.anomMode === "resolved" ? "selected" : ""}>Résolu (demander clôture admin)</option>
                     </select>
                   ` : `<input type="hidden" id="anomMode_${safeId}" value="new">`}
                   <label for="com_${safeId}">Motif / constat actuel</label>
@@ -383,9 +383,25 @@ function renderVerifSession() {
             `;
           }).join("");
 
-          return grp.label
-            ? `<div class="verif-subpart"><div class="verif-subpart-title">${escapeHtml(grp.label)}</div>${rows}</div>`
-            : rows;
+          if (!grp.label) return rows;
+
+          const okCount = grp.items.filter(it => (activeSession.itemDrafts[it.id]?.status || "OK") === "OK").length;
+          return `
+            <details class="card verif-subvolet" style="margin:8px 0;border-left:3px solid var(--engin-color, #2563eb);">
+              <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong>${escapeHtml(grp.label)}</strong>
+                <span class="badge badge-blue">${okCount}/${grp.items.length} OK</span>
+              </summary>
+              <div style="margin-top:10px;">
+                ${rows}
+                ${!isLocked ? `
+                  <div class="row-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="markSubgroupAllOk('${sec.id}', ${gIdx})">Tout OK (${escapeHtml(grp.label)})</button>
+                  </div>
+                ` : ""}
+              </div>
+            </details>
+          `;
         }).join("");
 
     return `
@@ -434,6 +450,24 @@ function onItemStatusChange(id) {
   captureDraftsToSession();
 }
 
+function markSubgroupAllOk(sectionId, groupIndex) {
+  captureDraftsToSession();
+  const sections = buildSectionsForEngin(activeEngin);
+  const sec = sections.find(s => s.id === sectionId);
+  const grp = sec?.groups?.[groupIndex];
+  if (!grp) return;
+  for (const item of grp.items) {
+    activeSession.itemDrafts[item.id] = {
+      ...(activeSession.itemDrafts[item.id] || {}),
+      status: "OK",
+      comment: ""
+    };
+  }
+  saveDB(false);
+  renderVerifSession();
+  toast(`${grp.label} passé en OK`);
+}
+
 function markSectionAllOk(sectionId) {
   captureDraftsToSession();
   const sections = buildSectionsForEngin(activeEngin);
@@ -451,6 +485,23 @@ function markSectionAllOk(sectionId) {
   saveDB(false);
   renderVerifSession();
   toast(`${sec.title} passé en OK`);
+}
+
+function requestAnomalyClosure(openAnom, agent, now, note) {
+  openAnom.updates = Array.isArray(openAnom.updates) ? openAnom.updates : [];
+  openAnom.closeRequested = true;
+  openAnom.closeRequest = {
+    date: now,
+    agent,
+    sessionId: activeSession?.id || "",
+    note: note || "Présence / état OK constaté en vérification"
+  };
+  openAnom.updates.push({
+    date: now,
+    agent,
+    mode: "close_request",
+    note: `Demande de clôture : ${openAnom.closeRequest.note}`
+  });
 }
 
 async function validateSection(sectionId) {
@@ -482,7 +533,8 @@ async function validateSection(sectionId) {
           id: uid(), date: now, agent, engin: activeEngin, zone: "Véhicule", itemId: null,
           itemName: `Véhicule ${activeEngin}`,
           comment: (d.comment || "").trim() || `Carburant: ${d.carburant}, ${parts.join(", ")}`,
-          photo: "", source: "Vérification", status: "À faire", updates: [], deleted: false, deletedAt: null
+          photo: "", source: "Vérification", status: "À faire", updates: [],
+          closeRequested: false, closeRequest: null, deleted: false, deletedAt: null
         });
       }
     } else {
@@ -499,20 +551,30 @@ async function validateSection(sectionId) {
             source: "Vérification"
           });
 
-          if (status === "Anomalie") {
-            const openAnom = getOpenAnomalyForItem(item.id);
+          const openAnom = getOpenAnomalyForItem(item.id);
+          if (status === "OK") {
+            if (openAnom) {
+              requestAnomalyClosure(openAnom, agent, now, "Présence / état OK validé lors de la vérification");
+            }
+          } else {
             const note = (draft.comment || "").trim() || "Anomalie signalée en vérification";
             if (openAnom) {
               openAnom.updates = Array.isArray(openAnom.updates) ? openAnom.updates : [];
-              openAnom.updates.push({ date: now, agent, mode: draft.anomMode || "update", note });
-              if (draft.anomMode === "worsened") {
-                openAnom.comment = `${openAnom.comment} — [Aggravation ${formatDate(now)}] ${note}`;
+              if (draft.anomMode === "resolved") {
+                requestAnomalyClosure(openAnom, agent, now, note);
+              } else {
+                openAnom.closeRequested = false;
+                openAnom.closeRequest = null;
+                openAnom.updates.push({ date: now, agent, mode: draft.anomMode || "update", note });
+                if (draft.anomMode === "worsened") {
+                  openAnom.comment = `${openAnom.comment} — [Aggravation ${formatDate(now)}] ${note}`;
+                }
               }
             } else {
               db.anomalies.unshift({
                 id: uid(), date: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
                 itemName: item.name, comment: note, photo, source: "Vérification", status: "À faire",
-                updates: [], deleted: false, deletedAt: null
+                updates: [], closeRequested: false, closeRequest: null, deleted: false, deletedAt: null
               });
             }
           }
