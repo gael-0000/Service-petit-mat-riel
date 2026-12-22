@@ -1,1 +1,115 @@
+// ==========================================================================
+// Configuration V3, constantes métier & migration de schéma
+// ==========================================================================
 
+const STORAGE_KEY = "caserne_nouvion_v5";
+const QUEUE_KEY = `${STORAGE_KEY}_queue`;
+const CLIENT_ID_KEY = `${STORAGE_KEY}_client_id`;
+const AGENT_STORAGE_KEY = `${STORAGE_KEY}_last_agent`;
+const PIN_LOCK_KEY = `${STORAGE_KEY}_pin_lock_until`;
+const PIN_FAIL_KEY = `${STORAGE_KEY}_pin_fails`;
+const ENGIN_COLOR_STORAGE_KEY = `${STORAGE_KEY}_engin_colors_v1`;
+
+const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbxLsliPo-HBOcEYo5kSGjzZ87ESVhmLdY6gqply8rTfjl74XO_IBxX57uJ-iz__cz0Cew/exec";
+
+const INACTIVITY_AUTO_SAVE_MS = 15 * 60 * 1000; // 15 min d'inactivité -> envoi auto session INTER
+const INTER_LOCK_MS = 15 * 60 * 1000;          // Durée du verrou souple multi-agent
+
+const ENGINS = ["FPTGP", "VTU", "VPA"];
+
+const FIXED_ENGIN_COLORS = {
+  fpt: "#dc2626",
+  vsav: "#2563eb",
+  vtu: "#16a34a",
+  vpa: "#eab308",
+  vl: "#7c3aed"
+};
+
+const ENGIN_COLOR_POOL = [
+  "#ea580c",
+  "#0d9488",
+  "#db2777",
+  "#4f46e5",
+  "#65a30d",
+  "#0891b2",
+  "#9333ea",
+  "#475569"
+];
+
+const DEFAULT_DB = {
+  engins: [],
+  lots: [],
+  items: [],
+  checks: [],
+  anomalies: [],
+  verifSessions: []
+};
+
+function migrateItem(raw) {
+  const item = raw && typeof raw === "object" ? { ...raw } : {};
+  const zone = String(item.zone || "Général").trim() || "Général";
+  let emplacementType = item.emplacementType || "coffre";
+  let sac = String(item.sac || "").trim();
+  let sousPartie = String(item.sousPartie || "").trim();
+
+  if (!item.emplacementType && /^sacs?\b/i.test(zone)) {
+    emplacementType = "sac";
+    const match = zone.match(/^sacs?\s*[-:/]\s*([^-:/]+)(?:\s*[-:/]\s*(.+))?$/i);
+    if (match) {
+      sac = sac || match[1].trim();
+      sousPartie = sousPartie || (match[2] ? match[2].trim() : "");
+    } else {
+      sac = sac || "Sac principal";
+    }
+  }
+
+  return {
+    ...item,
+    engin: String(item.engin || "").trim(),
+    lotId: String(item.lotId || "").trim(),
+    emplacementType,
+    sac,
+    sousPartie,
+    zone,
+    type: item.type || "unitaire",
+    expectedQty: Number(item.expectedQty) || 1,
+    freq: item.freq || "Hebdomadaire",
+    photo: item.photo || "",
+    lastCheck: item.lastCheck || null,
+    statut: item.statut || "Présent",
+    statutNote: item.statutNote || "",
+    statutBy: item.statutBy || "",
+    statutDate: item.statutDate || null
+  };
+}
+
+function migrateDB(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  delete src.adminPin;
+  delete src.adminPinHash;
+
+  const engins = Array.isArray(src.engins)
+    ? src.engins.map((e, idx) =>
+        typeof e === "string"
+          ? { id: `eng_${idx}`, nom: e, actif: true, ordre: idx + 1 }
+          : { ...e, actif: e.actif !== false, ordre: Number(e.ordre) || idx + 1 }
+      )
+    : [];
+
+  const lots = Array.isArray(src.lots)
+    ? src.lots.map(l => ({ ...l, actif: l.actif !== false, freq: l.freq || "Mensuelle" }))
+    : [];
+
+  const items = Array.isArray(src.items) ? src.items.map(migrateItem) : [];
+  const checks = Array.isArray(src.checks) ? src.checks : [];
+  const anomalies = Array.isArray(src.anomalies)
+    ? src.anomalies.map(a => ({
+        ...a,
+        status: a.status || "À faire",
+        updates: Array.isArray(a.updates) ? a.updates : []
+      }))
+    : [];
+  const verifSessions = Array.isArray(src.verifSessions) ? src.verifSessions : [];
+
+  return { engins, lots, items, checks, anomalies, verifSessions };
+}
