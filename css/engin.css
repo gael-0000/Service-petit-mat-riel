@@ -1,1 +1,91 @@
+/* Vignettes carrées engins & thèmes */
+#enginsList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+  gap: 12px;
+}
 
+.engin-tile,
+.btn.engin-choice {
+  --engin-color: var(--primary);
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  overflow: hidden;
+  border: 2.5px solid var(--engin-color);
+  border-radius: 14px;
+  background: var(--card);
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.engin-tile:active,
+.btn.engin-choice:active { transform: scale(0.98); }
+
+.engin-tile-media {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+}
+
+.engin-tile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.engin-tile-placeholder {
+  display: none;
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--engin-color);
+  padding: 8px;
+}
+
+.engin-tile.no-photo .engin-tile-placeholder { display: block; }
+
+.engin-tile-bar {
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 8px 6px;
+  background: var(--engin-color);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+}
+
+body[data-engin] {
+  background-color: var(--engin-bg, var(--bg)) !important;
+  background-image: none !important;
+}
+
+body[data-engin*="fpt"] { --engin-bg: #fff1f2; }
+body[data-engin*="vsav"] { --engin-bg: #eff6ff; }
+body[data-engin*="vtu"] { --engin-bg: #f0fdf4; }
+body[data-engin*="vpa"] { --engin-bg: #fefce8; }
+body[data-engin*="vl"] { --engin-bg: #f5f3ff; }
+
+#enginsList .engin-choice[data-engin*="fpt"] { --engin-color: #dc2626; }
+#enginsList .engin-choice[data-engin*="vsav"] { --engin-color: #2563eb; }
+#enginsList .engin-choice[data-engin*="vtu"] { --engin-color: #16a34a; }
+#enginsList .engin-choice[data-engin*="vl"] { --engin-color: #7c3aed; }
+
+#enginsList .engin-choice[data-engin*="vpa"] {
+  --engin-color: #eab308;
+  background: var(--card) !important;
+  background-image: none !important;
+  border-color: #eab308 !important;
+}
+
+#enginsList .engin-choice[data-engin*="vpa"] .engin-tile-bar {
+  background: #eab308;
+  color: #0f172a;
+}
