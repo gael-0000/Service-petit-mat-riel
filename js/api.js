@@ -88,8 +88,20 @@ function mergeArraysById(localArr, cloudArr, dateFields) {
     }
     const localTs = Math.max(...allFields.map(f => toMs(row[f])));
     const cloudTs = Math.max(...allFields.map(f => toMs(existing[f])));
-    // Si deletedAt est plus récent côté local ou cloud, la suppression l'emporte
-    map.set(key, localTs > cloudTs ? { ...existing, ...row } : { ...row, ...existing });
+    const merged = localTs > cloudTs ? { ...existing, ...row } : { ...row, ...existing };
+
+    const localDelMs = toMs(row.deletedAt);
+    const cloudDelMs = toMs(existing.deletedAt);
+    const maxNonDelMs = Math.max(...dateFields.map(f => Math.max(toMs(row[f]), toMs(existing[f]))));
+    if (cloudDelMs > localDelMs && cloudDelMs >= maxNonDelMs) {
+      merged.deleted = true;
+      merged.deletedAt = existing.deletedAt;
+    } else if (localDelMs > cloudDelMs && localDelMs >= maxNonDelMs) {
+      merged.deleted = true;
+      merged.deletedAt = row.deletedAt;
+    }
+
+    map.set(key, merged);
   });
   return Array.from(map.values());
 }
@@ -148,6 +160,9 @@ function buildSyncPayload(includeEngins = isAdmin) {
     clientId: getClientId(),
     engins: includeEngins && Array.isArray(db.engins) ? db.engins : [],
     lots: includeEngins && Array.isArray(db.lots) ? db.lots : undefined,
+    sectionOrder: includeEngins && db.sectionOrder && typeof db.sectionOrder === "object"
+      ? db.sectionOrder
+      : undefined,
     items: (db.items || []).map(i => ({ ...i, photo: isSafePhoto(i.photo) })),
     checks: db.checks || [],
     anomalies: (db.anomalies || []).map(a => ({ ...a, photo: isSafePhoto(a.photo) })),
@@ -187,9 +202,14 @@ async function syncFromCloud(showToast) {
     const cloud = await res.json();
     if (cloud && Array.isArray(cloud.items)) {
       const migratedCloud = migrateDB(cloud);
+      const mergedSectionOrder = {
+        ...(db.sectionOrder || {}),
+        ...(migratedCloud.sectionOrder || {})
+      };
       db = migrateDB({
         engins: migratedCloud.engins.length ? migratedCloud.engins : db.engins,
         lots: migratedCloud.lots.length ? migratedCloud.lots : db.lots,
+        sectionOrder: mergedSectionOrder,
         items: mergeArraysById(db.items, migratedCloud.items, ["lastCheck", "statutDate"]),
         checks: mergeArraysById(db.checks, migratedCloud.checks, ["date"]),
         anomalies: mergeArraysById(db.anomalies, migratedCloud.anomalies, ["date"]),
