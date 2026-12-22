@@ -75,18 +75,6 @@ function updateThemeButton() {
 }
 
 // --- Présence / signalement multi-poste (non bloquant) ---
-function getClientId() {
-  const key = (typeof CLIENT_ID_STORAGE_KEY !== "undefined")
-    ? CLIENT_ID_STORAGE_KEY
-    : "caserne_nouvion_v5_client_id";
-  let id = localStorage.getItem(key);
-  if (!id) {
-    id = "cli_" + uid();
-    localStorage.setItem(key, id);
-  }
-  return id;
-}
-
 function loadPresenceMap() {
   try {
     return JSON.parse(localStorage.getItem(UI_PRESENCE_KEY) || "{}");
@@ -103,13 +91,12 @@ function touchEnginPresence(engin, agent = "") {
   if (!engin) return;
   const map = loadPresenceMap();
   const now = Date.now();
-  const clientId = getClientId();
+  const clientId = typeof getClientId === "function" ? getClientId() : "local";
   map[engin] = {
     clientId,
     agent: String(agent || getLastAgent() || "Autre poste").trim(),
     seenAt: now
   };
-  // Nettoyage des entrées expirées (> 15 min)
   for (const [k, entry] of Object.entries(map)) {
     if (!entry || now - Number(entry.seenAt || 0) > 15 * 60 * 1000) delete map[k];
   }
@@ -121,24 +108,28 @@ function getActiveEnginPresence(engin, ttlMs = 4 * 60 * 1000) {
   const entry = loadPresenceMap()[engin];
   if (!entry) return null;
   if (Date.now() - Number(entry.seenAt || 0) > ttlMs) return null;
-  if (entry.clientId === getClientId()) return null;
+  const myId = typeof getClientId === "function" ? getClientId() : "local";
+  if (entry.clientId === myId) return null;
   return entry;
 }
 
 function renderEnginPresenceBanner(containerId, engin) {
   const wrap = document.getElementById(containerId);
   if (!wrap) return;
-  const peer = getActiveEnginPresence(engin);
+  const peer = (typeof getRemoteOrLocalPresence === "function")
+    ? getRemoteOrLocalPresence(engin)
+    : getActiveEnginPresence(engin);
   if (!peer) {
     wrap.classList.add("hidden");
     wrap.innerHTML = "";
     return;
   }
+  const ts = peer.updatedAt || (peer.seenAt ? new Date(peer.seenAt).toISOString() : "");
   wrap.classList.remove("hidden");
   wrap.innerHTML = `
     <div class="anom-open-note" style="margin-bottom:10px;">
       <strong>👀 Poste actif sur cet engin :</strong> ${escapeHtml(peer.agent || "Autre appareil")}
-      <span class="muted">(${formatDate(new Date(peer.seenAt).toISOString())})</span>
+      ${ts ? `<span class="muted">(${formatDate(ts)})</span>` : ""}
       <div class="item-meta">Signalement non bloquant : vérifiez avant de valider pour éviter d'écraser une saisie.</div>
     </div>
   `;
@@ -149,16 +140,22 @@ function enginSlug(engin) {
   return String(engin || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
 
+function getEnginColorKey() {
+  return (typeof ENGIN_COLOR_STORAGE_KEY !== "undefined")
+    ? ENGIN_COLOR_STORAGE_KEY
+    : "caserne_nouvion_v5_engin_colors_v1";
+}
+
 function loadEnginColorsMap() {
   try {
-    return JSON.parse(localStorage.getItem(ENGIN_COLOR_STORAGE_KEY) || "{}");
+    return JSON.parse(localStorage.getItem(getEnginColorKey()) || "{}");
   } catch {
     return {};
   }
 }
 
 function saveEnginColorsMap(map) {
-  localStorage.setItem(ENGIN_COLOR_STORAGE_KEY, JSON.stringify(map));
+  localStorage.setItem(getEnginColorKey(), JSON.stringify(map));
 }
 
 function getFixedEnginColor(enginName) {
@@ -244,7 +241,7 @@ function closePhotoModal() {
 
 document.addEventListener("DOMContentLoaded", () => {
   applyTheme(getSavedTheme());
-  getClientId();
+  if (typeof getClientId === "function") getClientId();
 });
 
 document.addEventListener("keydown", e => {
