@@ -78,8 +78,7 @@ body[data-engin*="vl"] { --engin-bg: #f5f3ff; }
 #enginsList .engin-choice[data-engin*="vtu"] { --engin-color: #16a34a; }
 #enginsList .engin-choice[data-engin*="vl"] { --engin-color: #7c3aed; }
 
-#enginsList .engin-choice[data-engin*="vpa"] {
-  --engin-color: #eab308;
+#enginsList .engin-choice[data-engin*="vpa"] {--engin-color: #eab308;
   background: var(--card) !important;
   background-image: none !important;
   border-color: #eab308 !important;
@@ -88,4 +87,19 @@ body[data-engin*="vl"] { --engin-bg: #f5f3ff; }
 #enginsList .engin-choice[data-engin*="vpa"] .engin-tile-bar {
   background: #eab308;
   color: #0f172a;
+}
+#enginsList .engin-tile,
+#enginsList .btn.engin-choice {
+  all: unset;
+  box-sizing: border-box;
+  --engin-color: var(--primary);
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border: 2.5px solid var(--engin-color);
+  border-radius: 14px;
+  background: var(--card);
+  cursor: pointer;
+  text-align: center;
 }
