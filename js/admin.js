@@ -27,7 +27,6 @@ async function unlockAdmin() {
     switchAdminTab("dash");
     return;
   }
-  // Verrouillage progressif côté client après 5 échecs (en plus du cache Apps Script)
   const fails = Number(localStorage.getItem(PIN_FAIL_KEY) || 0) + 1;
   localStorage.setItem(PIN_FAIL_KEY, String(fails));
   if (fails >= 5) {
@@ -42,7 +41,7 @@ async function unlockAdmin() {
 function switchAdminTab(tab) {
   renderAnomalyAlertBanner();
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
-  ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "lots", "save"].forEach(t => {
+  ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "save"].forEach(t => {
     document.getElementById("admin" + t.charAt(0).toUpperCase() + t.slice(1))?.classList.toggle("hidden", t !== tab);
   });
   if (tab === "dash") renderAdminDash();
@@ -52,6 +51,7 @@ function switchAdminTab(tab) {
   if (tab === "suivi") renderAdminSuivi();
   if (tab === "hist") { populateAdminEnginSelects(); renderAdminHistory(); }
   if (tab === "engins") renderAdminEngins();
+  if (tab === "ordre") renderAdminSectionOrder();
   if (tab === "lots") { populateAdminEnginSelects(); renderAdminLots(); }
 }
 
@@ -82,7 +82,7 @@ function renderAdminDash() {
     sumEl.innerHTML = getEnginsList().map(e => {
       const count = activeItems.filter(i => i.engin === e).length;
       const anom = activeAnom.filter(a => a.engin === e && a.status !== "Géré").length;
-      return `<div class="engin-line"><strong>${escapeHtml(e)}</strong><span class="muted">${count} item(s) • ${anom ? `<span class="badge badge-bad">${anom}</span>` : `<span class="badge badge-ok">RAS</span>`}</span></div>`;
+      return `<div class="engin-line"><strong>${getEnginColorDot(e)}${escapeHtml(e)}</strong><span class="muted">${count} item(s) • ${anom ? `<span class="badge badge-bad">${anom}</span>` : `<span class="badge badge-ok">RAS</span>`}</span></div>`;
     }).join("");
   }
 }
@@ -140,7 +140,6 @@ async function addItem() {
 
 function deleteItem(id) {
   if (!isAdmin || !confirm("Retirer ce matériel ?")) return;
-  // Soft-delete horodaté pour éviter la résurrection lors de la fusion Sheets
   const now = new Date().toISOString();
   db.items = db.items.map(i => (i.id === id ? { ...i, deleted: true, deletedAt: now } : i));
   saveDB(true);
@@ -200,7 +199,6 @@ function saveAnomNote(id) {
 
 function deleteAnomaly(id) {
   if (!isAdmin || !confirm("Supprimer définitivement cette anomalie ?")) return;
-  // Soft-delete horodaté pour bloquer la réapparition après synchro
   const now = new Date().toISOString();
   db.anomalies = db.anomalies.map(a => (a.id === id ? { ...a, deleted: true, deletedAt: now } : a));
   saveDB(true);
@@ -368,7 +366,7 @@ function renderAdminHistory() {
   }).join("") : `<div class="empty-state"><strong>Aucune vérification</strong></div>`;
 }
 
-// --- 4. Engins, lots & sécurité PIN ---
+// --- 4. Engins, ordre des volets, lots & sécurité PIN ---
 function populateAdminEnginSelects() {
   const engins = getEnginsList();
   const addSel = document.getElementById("addEngin");
@@ -379,6 +377,62 @@ function populateAdminEnginSelects() {
   if (filterSel) filterSel.innerHTML = `<option value="ALL">Tous les engins</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
   const histSel = document.getElementById("histFilterEngin");
   if (histSel) histSel.innerHTML = `<option value="ALL">Tous les engins</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
+}
+
+function populateOrderEnginSelect() {
+  const sel = document.getElementById("orderEnginSelect");
+  if (!sel) return;
+  const engins = getEnginsList();
+  const current = sel.value || engins[0] || "";
+  sel.innerHTML = engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
+  if (current && engins.includes(current)) sel.value = current;
+}
+
+function getEditableSectionOrder(engin) {
+  const items = (db.items || []).filter(i => i.engin === engin && !i.deleted);
+  const keys = new Set();
+  for (const item of items) {
+    if (item.emplacementType === "sac" || item.sac) {
+      keys.add(`Sac — ${(item.sac || "Sac principal").trim()}`);
+    } else {
+      keys.add((item.zone || "Général").trim() || "Général");
+    }
+  }
+  const saved = Array.isArray(db.sectionOrder?.[engin]) ? db.sectionOrder[engin] : [];
+  const ordered = saved.filter(k => keys.has(k));
+  const rest = Array.from(keys).filter(k => !ordered.includes(k)).sort((a, b) => a.localeCompare(b, "fr"));
+  return [...ordered, ...rest];
+}
+
+function moveSectionOrder(engin, key, delta) {
+  if (!db.sectionOrder || typeof db.sectionOrder !== "object") db.sectionOrder = {};
+  const list = [...getEditableSectionOrder(engin)];
+  const idx = list.indexOf(key);
+  if (idx === -1) return;
+  const target = idx + delta;
+  if (target < 0 || target >= list.length) return;
+  const [moved] = list.splice(idx, 1);
+  list.splice(target, 0, moved);
+  db.sectionOrder[engin] = list;
+  saveDB(true);
+  renderAdminSectionOrder();
+}
+
+function renderAdminSectionOrder() {
+  populateOrderEnginSelect();
+  const engin = document.getElementById("orderEnginSelect")?.value || getEnginsList()[0] || "";
+  const wrap = document.getElementById("adminOrderList");
+  if (!wrap || !engin) return;
+  const list = getEditableSectionOrder(engin);
+  wrap.innerHTML = list.length ? list.map((key, i) => `
+    <div class="engin-line">
+      <strong>${i + 1}. ${escapeHtml(key)}</strong>
+      <div class="row-actions" style="margin-top:0;">
+        <button type="button" class="btn btn-secondary btn-sm" ${i === 0 ? "disabled" : ""} onclick="moveSectionOrder('${escapeHtml(engin)}','${escapeHtml(key)}',-1)">↑</button>
+        <button type="button" class="btn btn-secondary btn-sm" ${i === list.length - 1 ? "disabled" : ""} onclick="moveSectionOrder('${escapeHtml(engin)}','${escapeHtml(key)}',1)">↓</button>
+      </div>
+    </div>
+  `).join("") : `<div class="empty-state"><strong>Aucun volet matériel</strong></div>`;
 }
 
 function populateAdminLotSelects() {
@@ -460,14 +514,14 @@ function deleteEngin(id) {
 function getEnginColorDot(nom) {
   const palette = {
     fptgp: "#dc2626",
-    vtu: "#2563eb",
-    vpa: "#d97706",
-    vsav: "#16a34a",
+    vtu: "#16a34a",
+    vpa: "#eab308",
+    vsav: "#2563eb",
     vl: "#7c3aed"
   };
   const key = String(nom || "").trim().toLowerCase();
-  const color = typeof getEnginColor === "function"
-    ? getEnginColor(nom)
+  const color = typeof getFixedEnginColor === "function" && getFixedEnginColor(nom)
+    ? getFixedEnginColor(nom)
     : (palette[key] || "#64748b");
   return `<span style="display:inline-block;width:10px;height:10px;border-radius:999px;background:${escapeHtml(color)};margin-right:8px;vertical-align:middle;"></span>`;
 }
