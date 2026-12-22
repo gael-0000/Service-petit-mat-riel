@@ -1,5 +1,5 @@
 // ==========================================================================
-// Configuration V3, constantes métier & migration de schéma
+// Configuration, constantes métier & migration de schéma
 // ==========================================================================
 
 const STORAGE_KEY = "caserne_nouvion_v5";
