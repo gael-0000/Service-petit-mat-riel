@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nouvion-sur-Meuse — Administration</title>
+  <title>Nouvion-sur-Meuse — Admin</title>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/engins.css">
 </head>
@@ -17,7 +17,7 @@
       <div>
         <h1>Nouvion-sur-Meuse</h1>
         <div class="header-sub">
-          <span class="mode-pill">ADMIN V3</span>
+          <span class="mode-pill">ADMIN</span>
           <span id="syncPill" class="pill">Local</span>
         </div>
       </div>
@@ -41,7 +41,7 @@
         <button type="button" class="chip active" data-tab="dash" onclick="switchAdminTab('dash')">Tableau de bord</button>
         <button type="button" class="chip" data-tab="inv" onclick="switchAdminTab('inv')">Matériel</button>
         <button type="button" class="chip" data-tab="anom" onclick="switchAdminTab('anom')">Anomalies</button>
-        <button type="button" class="chip" data-tab="inter" onclick="switchAdminTab('inter')">INTER</button>
+        <button type="button" class="chip" data-tab="inter" onclick="switchAdminTab('inter')">Inter</button>
         <button type="button" class="chip" data-tab="suivi" onclick="switchAdminTab('suivi')">Suivi</button>
         <button type="button" class="chip" data-tab="hist" onclick="switchAdminTab('hist')">Historique</button>
         <button type="button" class="chip" data-tab="engins" onclick="switchAdminTab('engins')">Engins</button>
@@ -125,7 +125,7 @@
       </div>
 
       <div id="adminInter" class="card admin-tab hidden">
-        <h3>Vérifications interrompues (INTER) &amp; en attente</h3>
+        <h3>Vérifications interrompues et en attente</h3>
         <div id="adminInterList"></div>
       </div>
 
