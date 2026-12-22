@@ -73,7 +73,7 @@ function getOrCreateSession(engin, sessionId = null) {
     contributors: agent ? [agent] : [],
     lockedBy: getClientId(),
     lockedAt: now,
-    validatedSections: {}, // sectionId -> { by, at }
+    validatedSections: {},
     vehicleDraft: null,
     itemDrafts: {},
     interNote: ""
@@ -83,9 +83,15 @@ function getOrCreateSession(engin, sessionId = null) {
   return sess;
 }
 
+function getSectionOrderForEngin(engin) {
+  const map = db && typeof db.sectionOrder === "object" && db.sectionOrder ? db.sectionOrder : {};
+  const list = map[engin];
+  return Array.isArray(list) ? list : [];
+}
+
 function buildSectionsForEngin(engin) {
   const items = (db.items || []).filter(i => i.engin === engin && isItemAvailableForVerif(i));
-  const sections = [{ id: "sec_vehicule", title: "Contrôle véhicule", kind: "vehicle", groups: [] }];
+  const vehicleSection = { id: "sec_vehicule", orderKey: "__vehicle__", title: "Contrôle véhicule", kind: "vehicle", groups: [] };
 
   const fixedByZone = new Map();
   const sacsMap = new Map();
@@ -105,10 +111,13 @@ function buildSectionsForEngin(engin) {
     }
   }
 
+  const rawSections = [];
+
   for (const [zone, list] of fixedByZone.entries()) {
-    sections.push({
+    rawSections.push({
       id: `sec_zone_${enginSlug(zone)}`,
-      title: `Coffre / Zone — ${zone}`,
+      orderKey: zone,
+      title: zone,
       kind: "items",
       groups: [{ label: "", items: list }]
     });
@@ -119,15 +128,29 @@ function buildSectionsForEngin(engin) {
     for (const [sub, list] of subMap.entries()) {
       groups.push({ label: subMap.size > 1 ? sub : "", items: list });
     }
-    sections.push({
+    rawSections.push({
       id: `sec_sac_${enginSlug(sacName)}`,
+      orderKey: `Sac — ${sacName}`,
       title: `Sac — ${sacName}`,
       kind: "items",
       groups
     });
   }
 
-  return sections;
+  const savedOrder = getSectionOrderForEngin(engin);
+  const rank = key => {
+    const idx = savedOrder.indexOf(key);
+    return idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
+  };
+
+  rawSections.sort((a, b) => {
+    const ra = rank(a.orderKey);
+    const rb = rank(b.orderKey);
+    if (ra !== rb) return ra - rb;
+    return a.title.localeCompare(b.title, "fr");
+  });
+
+  return [vehicleSection, ...rawSections];
 }
 
 function openVerifForEngin(engin, sessionId = null) {
@@ -424,7 +447,7 @@ async function validateSection(sectionId) {
       parts.push(`Éclairage: ${d.eclairage || "OK"}`, `Gyro: ${d.gyro || "OK"}`);
 
       db.checks.unshift({
-        id: uid(), date: now, agent, engin: activeEngin, zone: "Véhicule", itemId: null,
+        id: uid(), sessionId: activeSession.id, date: now, agent, engin: activeEngin, zone: "Véhicule", itemId: null,
         itemName: `Contrôle véhicule (${d.carburant || "Plein (4/4)"})`,
         status: hasIssue ? "Anomalie" : "OK", pressure: null, qty: parts.join(" | "), source: "Vérification"
       });
@@ -433,7 +456,7 @@ async function validateSection(sectionId) {
           id: uid(), date: now, agent, engin: activeEngin, zone: "Véhicule", itemId: null,
           itemName: `Véhicule ${activeEngin}`,
           comment: (d.comment || "").trim() || `Carburant: ${d.carburant}, ${parts.join(", ")}`,
-          photo: "", source: "Vérification", status: "À faire", updates: []
+          photo: "", source: "Vérification", status: "À faire", updates: [], deleted: false, deletedAt: null
         });
       }
     } else {
@@ -445,7 +468,7 @@ async function validateSection(sectionId) {
           item.lastCheck = now;
 
           db.checks.unshift({
-            id: uid(), date: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
+            id: uid(), sessionId: activeSession.id, date: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
             itemName: item.name, status, pressure: draft.pressure || null, qty: draft.qty || null,
             source: "Vérification"
           });
@@ -462,7 +485,8 @@ async function validateSection(sectionId) {
             } else {
               db.anomalies.unshift({
                 id: uid(), date: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
-                itemName: item.name, comment: note, photo, source: "Vérification", status: "À faire", updates: []
+                itemName: item.name, comment: note, photo, source: "Vérification", status: "À faire",
+                updates: [], deleted: false, deletedAt: null
               });
             }
           }
@@ -511,7 +535,7 @@ function confirmFullVerification() {
   const agent = (activeSession.lastAgent || getLastAgent() || "Non précisé").trim();
   const contributors = (activeSession.contributors || []).join(", ") || agent;
   db.checks.unshift({
-    id: uid(), date: new Date().toISOString(), agent, engin: activeEngin, zone: "Synthèse", itemId: null,
+    id: uid(), sessionId: activeSession.id, date: new Date().toISOString(), agent, engin: activeEngin, zone: "Synthèse", itemId: null,
     itemName: `Vérification complète validée (${contributors})`, status: "OK",
     pressure: null, qty: null, source: "Synthèse"
   });
