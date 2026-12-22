@@ -22,7 +22,10 @@
         </div>
       </div>
     </div>
-    <nav class="actions"><a class="btn btn-sm" href="index.html">Accueil</a></nav>
+    <nav class="actions">
+      <button type="button" id="themeToggleBtn" class="btn btn-sm" onclick="toggleTheme()">🌙 Nuit</button>
+      <a class="btn btn-sm" href="index.html">Accueil</a>
+    </nav>
   </header>
 
   <main class="container">
@@ -53,7 +56,7 @@
       <div id="adminDash" class="card admin-tab">
         <h3>Vue d'ensemble</h3>
         <div id="adminStats" class="grid"></div>
-        <hr>
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
         <h3>Par engin</h3>
         <div id="adminEnginSummary"></div>
       </div>
@@ -102,7 +105,7 @@
           <div><label for="addPhoto">Photo (optionnel)</label><input id="addPhoto" type="file" accept="image/*" capture="environment"></div>
         </div>
         <button type="button" class="btn btn-primary" onclick="addItem()">Ajouter à l'inventaire</button>
-        <hr>
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
         <h3>Inventaire</h3>
         <div class="row">
           <select id="invFilterEngin" onchange="renderAdminInventory()"><option value="ALL">Tous les engins</option></select>
@@ -156,7 +159,7 @@
           <input id="newEnginName" type="text" placeholder="Ex : VSAV 1, VLU, MPR...">
           <button type="button" class="btn btn-primary" onclick="addEngin()">Ajouter</button>
         </div>
-        <hr>
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
         <h3>Véhicules enregistrés</h3>
         <div id="adminEnginsList"></div>
       </div>
@@ -195,7 +198,7 @@
           </div>
         </div>
         <button type="button" class="btn btn-primary" onclick="addLot()">Ajouter le lot</button>
-        <hr>
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
         <h3>Lots existants</h3>
         <div id="adminLotsList"></div>
       </div>
@@ -209,7 +212,7 @@
           <button type="button" class="btn btn-red" onclick="forcePushToCloud()">Forcer l'envoi vers Sheets</button>
           <label class="btn">Import JSON<input type="file" accept="application/json" class="hidden" onchange="importJSON(event)"></label>
         </div>
-        <hr>
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
         <h3>Sécurité (PIN Admin)</h3>
         <div class="row">
           <input id="newPinInput" type="password" inputmode="numeric" placeholder="Nouveau PIN (4 car. min)">
