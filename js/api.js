@@ -1,5 +1,5 @@
 // ==========================================================================
-// Persistance V3, migration, synchro Sheets, auth PIN & règles métier
+// Persistance, migration, synchro Sheets, auth PIN et règles métier
 // ==========================================================================
 
 let db = loadDB();
@@ -7,7 +7,7 @@ let pendingQueue = loadQueue();
 let isAdmin = false;
 let adminToken = "";
 
-// --- 0. Identifiant client & état local ---
+// Identifiant client et état local
 function getClientId() {
   let id = localStorage.getItem(CLIENT_ID_KEY);
   if (!id) {
@@ -65,7 +65,7 @@ function saveDB(syncCloud = true) {
   else updateSyncBadge();
 }
 
-// --- 1. Fusion & anti-résurrection (deletedAt prioritaire) ---
+// Fusion et anti-résurrection 
 function toMs(v) {
   if (!v) return 0;
   const t = new Date(v).getTime();
@@ -106,7 +106,7 @@ function mergeArraysById(localArr, cloudArr, dateFields) {
   return Array.from(map.values());
 }
 
-// --- 2. Auth Admin PIN (déléguée à Apps Script) ---
+// Auth Admin PIN (déléguée à Apps Script)
 async function authAdminWithPin(pin) {
   const cleanPin = String(pin || "").trim();
   if (!cleanPin) return { ok: false, error: "Code PIN requis." };
@@ -146,7 +146,7 @@ async function remoteUpdatePin(newPin) {
   }
 }
 
-// --- 3. Synchronisation Google Sheets (avec file d'attente hors-ligne) ---
+// Synchronisation Google Sheets (file d'attente hors-ligne)
 function buildSyncPayload(includeEngins = isAdmin) {
   const isSafePhoto = p => {
     if (!p) return "";
@@ -256,7 +256,7 @@ async function pushToCloud(showToast) {
 window.addEventListener("online", () => flushQueue().then(() => syncFromCloud(false)));
 window.addEventListener("offline", () => updateSyncBadge());
 
-// --- 4. Règles métier communes ---
+// Règles métier communes 
 function isEnginActif(val) {
   if (val === false || val === 0) return false;
   if (typeof val === "string") {
