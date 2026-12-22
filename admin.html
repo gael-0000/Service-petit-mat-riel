@@ -4,16 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nouvion-sur-Meuse — Administration</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/engins.css">
 </head>
-<body>
+<body data-page="admin">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-logo-wrap"><span class="brand-fallback">SP</span></div>
+      <div class="brand-logo-wrap">
+        <img src="assets/ecusson-nouvion-sur-meuse.png" alt="Écusson Nouvion-sur-Meuse" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+        <span class="brand-fallback" style="display:none;">SP</span>
+      </div>
       <div>
         <h1>Nouvion-sur-Meuse</h1>
         <div class="header-sub">
-          <span class="mode-pill">ADMIN</span>
+          <span class="mode-pill">ADMIN V3</span>
           <span id="syncPill" class="pill">Local</span>
         </div>
       </div>
@@ -26,10 +30,10 @@
 
     <section id="adminLock" class="card">
       <h2>Déverrouillage</h2>
-      <div class="row">
-        <input id="adminPinInput" type="password" inputmode="numeric" placeholder="Code PIN">
-        <button type="button" class="btn primary" onclick="unlockAdmin()">Valider</button>
-      </div>
+      <form class="row" onsubmit="event.preventDefault(); unlockAdmin();">
+        <input id="adminPinInput" type="password" inputmode="numeric" placeholder="Code PIN" autocomplete="current-password">
+        <button type="submit" class="btn btn-primary">Valider</button>
+      </form>
     </section>
 
     <section id="adminPanel" class="hidden">
@@ -37,6 +41,7 @@
         <button type="button" class="chip active" data-tab="dash" onclick="switchAdminTab('dash')">Tableau de bord</button>
         <button type="button" class="chip" data-tab="inv" onclick="switchAdminTab('inv')">Matériel</button>
         <button type="button" class="chip" data-tab="anom" onclick="switchAdminTab('anom')">Anomalies</button>
+        <button type="button" class="chip" data-tab="inter" onclick="switchAdminTab('inter')">INTER</button>
         <button type="button" class="chip" data-tab="suivi" onclick="switchAdminTab('suivi')">Suivi</button>
         <button type="button" class="chip" data-tab="hist" onclick="switchAdminTab('hist')">Historique</button>
         <button type="button" class="chip" data-tab="engins" onclick="switchAdminTab('engins')">Engins</button>
@@ -57,7 +62,17 @@
         <div class="grid-2">
           <div><label for="addEngin">Engin</label><select id="addEngin"></select></div>
           <div><label for="addLot">Lot rattaché (optionnel)</label><select id="addLot"><option value="">Matériel fixe (hors lot)</option></select></div>
-          <div><label for="addZone">Zone / Coffre</label><input id="addZone" type="text" placeholder="Ex : Cabine, Coffre 1"></div>
+          <div>
+            <label for="addEmplacementType">Type d'emplacement</label>
+            <select id="addEmplacementType" onchange="toggleAddEmplacementFields()">
+              <option value="coffre">Coffre / Zone fixe</option>
+              <option value="sac">Sac</option>
+              <option value="autre">Autre</option>
+            </select>
+          </div>
+          <div><label for="addZone">Zone / Coffre</label><input id="addZone" type="text" placeholder="Ex : Cellule, Coffre AVG"></div>
+          <div id="addSacWrap" class="hidden"><label for="addSac">Nom du sac</label><input id="addSac" type="text" placeholder="Ex : Sac Secours, Sac O2"></div>
+          <div id="addSousPartieWrap" class="hidden"><label for="addSousPartie">Sous-partie / Poche</label><input id="addSousPartie" type="text" placeholder="Ex : Bilan, Trauma, Voies aériennes"></div>
           <div><label for="addName">Nom du matériel</label><input id="addName" type="text" placeholder="Ex : ARI Dräger n°2" oninput="autoCheckAri()"></div>
           <div>
             <label for="addType">Type de contrôle</label>
@@ -99,6 +114,11 @@
           </select>
         </div>
         <div id="adminAnomList"></div>
+      </div>
+
+      <div id="adminInter" class="card admin-tab hidden">
+        <h3>Vérifications interrompues (INTER) &amp; en attente</h3>
+        <div id="adminInterList"></div>
       </div>
 
       <div id="adminSuivi" class="card admin-tab hidden">
@@ -170,7 +190,7 @@
         <h3>Sécurité (PIN Admin)</h3>
         <div class="row">
           <input id="newPinInput" type="password" inputmode="numeric" placeholder="Nouveau PIN (4 car. min)">
-          <button type="button" class="btn primary" onclick="updatePin()">Mettre à jour le PIN</button>
+          <button type="button" class="btn btn-primary" onclick="updatePin()">Mettre à jour le PIN</button>
         </div>
       </div>
     </section>
@@ -192,7 +212,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/api.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
 </body>
 </html>
