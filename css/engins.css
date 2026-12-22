@@ -1,4 +1,5 @@
-/* Vignettes carrées engins & thèmes */
+/* Vignettes carrées engins & thèmes — version confort */
+
 #enginsList {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
@@ -12,34 +13,36 @@
   all: unset;
   box-sizing: border-box;
   --engin-color: var(--primary);
+  --engin-ink: #ffffff;
   position: relative;
   display: flex;
   flex-direction: column;
   aspect-ratio: 1 / 1;
   padding: 0;
   overflow: hidden;
-  border: 2.5px solid var(--engin-color);
+  border: 2px solid color-mix(in srgb, var(--engin-color) 82%, var(--border));
   border-radius: 16px;
   background: var(--card);
   cursor: pointer;
   text-align: center;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
-  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+  transition: transform 0.15s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 #enginsList .engin-tile:hover,
 #enginsList .btn.engin-choice:hover,
 .engin-tile:hover,
 .btn.engin-choice:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 26px color-mix(in srgb, var(--engin-color) 24%, rgba(15, 23, 42, 0.14));
+  transform: translateY(-2px);
+  border-color: var(--engin-color);
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--engin-color) 22%, rgba(15, 23, 42, 0.12));
 }
 
 #enginsList .engin-tile:active,
 #enginsList .btn.engin-choice:active,
 .engin-tile:active,
 .btn.engin-choice:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 #enginsList .engin-tile:focus-visible,
@@ -54,7 +57,7 @@
   width: 100%;
   min-height: 0;
   background:
-    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--engin-color) 12%, #ffffff), #eef2f6);
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--engin-color) 14%, var(--surface-tint)), var(--surface-tint));
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -64,8 +67,8 @@
   content: "";
   position: absolute;
   inset: auto 0 0 0;
-  height: 36%;
-  background: linear-gradient(180deg, transparent 0%, rgba(15, 23, 42, 0.18) 100%);
+  height: 42%;
+  background: linear-gradient(180deg, transparent 0%, rgba(15, 23, 42, 0.24) 100%);
   pointer-events: none;
 }
 
@@ -74,21 +77,20 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.24s ease;
+  transition: transform 0.22s ease;
 }
 
 .engin-tile:hover .engin-tile-media img {
-  transform: scale(1.05);
+  transform: scale(1.04);
 }
 
 .engin-tile-placeholder {
   display: none;
   font-weight: 900;
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   letter-spacing: 0.04em;
   color: var(--engin-color);
   padding: 10px;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .engin-tile.no-photo .engin-tile-placeholder {
@@ -98,16 +100,16 @@
   width: 82%;
   height: 68%;
   border-radius: 12px;
-  border: 2px dashed color-mix(in srgb, var(--engin-color) 45%, transparent);
-  background: rgba(255, 255, 255, 0.72);
+  border: 2px dashed color-mix(in srgb, var(--engin-color) 48%, transparent);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
 }
 
 .engin-tile-bar {
   flex: 0 0 auto;
   width: 100%;
   padding: 9px 8px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--engin-color) 92%, #ffffff 8%) 0%, var(--engin-color) 100%);
-  color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--engin-color) 90%, #ffffff 10%) 0%, var(--engin-color) 100%);
+  color: var(--engin-ink);
   font-weight: 800;
   font-size: 0.9rem;
   letter-spacing: 0.03em;
@@ -116,37 +118,42 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
-/* Thèmes dynamiques par engin */
+/* Thèmes dynamiques par engin (mode clair) */
 body[data-engin] {
-  background-color: var(--engin-bg, var(--bg)) !important;
+  background-color: var(--engin-bg, var(--bg));
   background-image:
-    radial-gradient(circle at 14% 0%, color-mix(in srgb, var(--engin-accent, var(--primary)) 16%, transparent), transparent 45%),
-    linear-gradient(180deg, color-mix(in srgb, var(--engin-bg, var(--bg)) 88%, #ffffff 12%) 0%, var(--engin-bg, var(--bg)) 100%) !important;
+    radial-gradient(circle at 14% 0%, color-mix(in srgb, var(--engin-accent, var(--primary)) 12%, transparent), transparent 46%),
+    linear-gradient(180deg, color-mix(in srgb, var(--engin-bg, var(--bg)) 92%, #ffffff 8%) 0%, var(--engin-bg, var(--bg)) 100%);
 }
 
-body[data-engin*="fpt"] { --engin-bg: #fff1f2; --engin-accent: #dc2626; }
-body[data-engin*="vsav"] { --engin-bg: #eff6ff; --engin-accent: #2563eb; }
-body[data-engin*="vtu"] { --engin-bg: #f0fdf4; --engin-accent: #16a34a; }
-body[data-engin*="vpa"] { --engin-bg: #fefce8; --engin-accent: #eab308; }
-body[data-engin*="vl"] { --engin-bg: #f5f3ff; --engin-accent: #7c3aed; }
+body[data-engin*="fpt"]  { --engin-bg: #fdf2f3; --engin-accent: #dc2626; }
+body[data-engin*="vsav"] { --engin-bg: #f1f6fc; --engin-accent: #2563eb; }
+body[data-engin*="vtu"]  { --engin-bg: #f1f9f4; --engin-accent: #16a34a; }
+body[data-engin*="vpa"]  { --engin-bg: #fbf8ea; --engin-accent: #ca8a04; }
+body[data-engin*="vl"]   { --engin-bg: #f6f3fc; --engin-accent: #7c3aed; }
 
-#enginsList .engin-choice[data-engin*="fpt"] { --engin-color: #dc2626; }
+/* En mode nuit, on garde le fond sombre et on n'applique qu'un léger halo de la couleur de l'engin */
+body[data-theme="dark"][data-engin] {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 14% 0%, color-mix(in srgb, var(--engin-accent, var(--primary)) 14%, transparent), transparent 48%),
+    linear-gradient(180deg, #0b1320 0%, var(--bg) 100%);
+}
+
+#enginsList .engin-choice[data-engin*="fpt"]  { --engin-color: #dc2626; }
 #enginsList .engin-choice[data-engin*="vsav"] { --engin-color: #2563eb; }
-#enginsList .engin-choice[data-engin*="vtu"] { --engin-color: #16a34a; }
-#enginsList .engin-choice[data-engin*="vl"] { --engin-color: #7c3aed; }
+#enginsList .engin-choice[data-engin*="vtu"]  { --engin-color: #16a34a; }
+#enginsList .engin-choice[data-engin*="vl"]   { --engin-color: #7c3aed; }
 
 #enginsList .engin-choice[data-engin*="vpa"] {
   --engin-color: #eab308;
-  background: var(--card) !important;
-  background-image: none !important;
-  border-color: #eab308 !important;
+  --engin-ink: #0f172a;
 }
 
 #enginsList .engin-choice[data-engin*="vpa"] .engin-tile-bar {
-  background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
-  color: #0f172a;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
