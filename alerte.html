@@ -1,1 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nouvion-sur-Meuse — Signaler un problème</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/engins.css">
+</head>
+<body data-page="alerte">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo-wrap">
+        <img src="assets/ecusson-nouvion-sur-meuse.png" alt="Écusson Nouvion-sur-Meuse" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+        <span class="brand-fallback" style="display:none;">SP</span>
+      </div>
+      <div>
+        <h1>Signaler un problème</h1>
+        <div class="header-sub">
+          <span class="mode-pill">ALERTE</span>
+          <span id="syncPill" class="pill">Local</span>
+        </div>
+      </div>
+    </div>
+    <nav class="actions">
+      <a class="btn btn-sm" href="index.html">Accueil</a>
+    </nav>
+  </header>
 
+  <main class="container">
+    <section class="card" style="border-left: 5px solid var(--red);">
+      <h2 style="margin-top:0;">Déclaration hors vérification</h2>
+      <form id="anomalyForm" onsubmit="event.preventDefault(); submitHorsVerif();">
+        <div class="grid-2">
+          <div>
+            <label for="alerteAgent">Agent</label>
+            <input id="alerteAgent" type="text" placeholder="Ex : Dupont">
+          </div>
+          <div>
+            <label for="alerteEngin">Engin</label>
+            <select id="alerteEngin" onchange="onAlerteEnginChange()"></select>
+          </div>
+          <div>
+            <label for="alerteLot">Lot / Périmètre</label>
+            <select id="alerteLot" onchange="onAlerteLotChange()">
+              <option value="ALL">Tout l'engin</option>
+              <option value="FIXED">Matériel fixe</option>
+            </select>
+          </div>
+          <div>
+            <label for="alerteScope">Cible</label>
+            <select id="alerteScope" onchange="onAlerteScopeChange()">
+              <option value="ITEM">Matériel précis</option>
+              <option value="LOT">Lot entier / manquant</option>
+            </select>
+          </div>
+          <div id="alerteItemWrap">
+            <label for="alerteItem">Matériel</label>
+            <select id="alerteItem"></select>
+          </div>
+          <div>
+            <label for="alertePhoto">Photo (optionnel)</label>
+            <input id="alertePhoto" type="file" accept="image/*" capture="environment">
+          </div>
+        </div>
+        <label for="alerteComment">Description du défaut ou du manque</label>
+        <textarea id="alerteComment" required placeholder="Ex : Fuite, manque un consommable, date limite..."></textarea>
+        <button type="submit" class="btn btn-red btn-block">Envoyer l'alerte</button>
+      </form>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/alerte.js"></script>
+</body>
+</html>
