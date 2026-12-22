@@ -375,4 +375,355 @@ function renderVehicleDraftHtml(engin) {
         ${["Plein (4/4)", "3/4", "1/2", "1/4", "Réserve"].map(v => `<option ${d.carburant === v ? "selected" : ""}>${v}</option>`).join("")}
       </select></div>
       <div><label for="vehNiveaux">Niveaux</label><select id="vehNiveaux">
-        ${["OK", "À compléter", "Anomalie"].map(v => `<option
+        ${["OK", "À compléter", "Anomalie"].map(v => `<option ${d.niveaux === v ? "selected" : ""}>${v}</option>`).join("")}
+      </select></div>
+      ${adblueHtml}
+      <div><label for="vehEclairage">Éclairage</label><select id="vehEclairage">
+        <option value="OK" ${d.eclairage !== "Défaut" ? "selected" : ""}>OK</option>
+        <option value="Défaut" ${d.eclairage === "Défaut" ? "selected" : ""}>Défaut constaté</option>
+      </select></div>
+      <div><label for="vehGyro">Gyrophares / 2-tons</label><select id="vehGyro">
+        <option value="OK" ${d.gyro !== "Défaut" ? "selected" : ""}>OK</option>
+        <option value="Défaut" ${d.gyro === "Défaut" ? "selected" : ""}>Défaut constaté</option>
+      </select></div>
+    </div>
+    <label for="vehComment">Remarque véhicule</label>
+    <textarea id="vehComment" placeholder="Appoint, voyant, bruit...">${escapeHtml(d.comment || "")}</textarea>
+  `;
+}
+
+function renderVerifSession() {
+  const wrap = document.getElementById("verifContent");
+  if (!wrap || !activeSession) return;
+
+  const sections = buildSectionsForEngin(activeEngin);
+  const doneCount = sections.filter(s => Boolean(activeSession.validatedSections?.[s.id])).length;
+  const pct = sections.length ? Math.round((doneCount / sections.length) * 100) : 0;
+  const allDone = doneCount === sections.length;
+
+  const isInter = activeSession.status === "inter_interrompue";
+  const otherContributors = (activeSession.contributors || []).filter(c => c && c !== activeSession.lastAgent);
+
+  const interBanner = isInter ? `
+    <div class="card inter-banner">
+      <strong>⚠️ Vérification interrompue (INTER)</strong>
+      <div class="item-meta">Dernier agent : ${escapeHtml(activeSession.lastAgent || "Non précisé")} • ${formatDate(activeSession.updatedAt)}${activeSession.interNote ? ` • ${escapeHtml(activeSession.interNote)}` : ""}</div>
+      <div class="muted" style="margin-top:4px;">Indique le nom de l'agent qui reprend pour verrouiller les prochains volets à son nom.</div>
+    </div>
+  ` : "";
+
+  const sectionsHtml = sections.map(sec => {
+    const lockInfo = activeSession.validatedSections?.[sec.id];
+    const isLocked = Boolean(lockInfo);
+    const bodyHtml = sec.kind === "vehicle"
+      ? renderVehicleDraftHtml(activeEngin)
+      : sec.groups.map((grp, gIdx) => {
+          const rows = grp.items.map(item => {
+            const safeId = escapeHtml(item.id);
+            const draft = activeSession.itemDrafts[item.id] || {};
+            const status = draft.status || "OK";
+            const openAnom = getOpenAnomalyForItem(item.id);
+            const photoUrl = normalizePhotoUrl(item.photo);
+            const showPressure = isAriItem(item);
+            const showQty = item.type === "quantite";
+
+            const anomBadge = openAnom
+              ? `<span class="badge badge-warn" title="Anomalie en cours de traitement par le service">* En cours</span>`
+              : "";
+            const anomNote = openAnom
+              ? `<div class="anom-open-note"><strong>* Anomalie en cours de traitement par le service</strong> — ${escapeHtml(openAnom.comment)} (${formatDate(openAnom.date)})${openAnom.closeRequested ? ` • <em>Clôture demandée</em>` : ""}</div>`
+              : "";
+
+            return `
+              <div class="item-row ${openAnom ? "has-open-anom" : ""}" data-item-draft="${safeId}">
+                <div class="item-head">
+                  <div>
+                    <strong>${escapeHtml(item.name)}</strong> ${anomBadge}
+                    <div class="item-meta">${escapeHtml(item.freq)} • Dernière vérif : ${formatDate(item.lastCheck)}${showQty ? ` • Attendu : ${Number(item.expectedQty) || 1}` : ""}</div>
+                  </div>
+                  ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" class="item-photo" alt="${escapeHtml(item.name)}" data-photo-src="${escapeHtml(item.photo)}" data-photo-title="${escapeHtml(item.name)}">` : ""}
+                </div>
+                ${anomNote}
+                <div class="grid-2">
+                  <div>
+                    <label for="res_${safeId}">État</label>
+                    <select id="res_${safeId}" ${isLocked ? "disabled" : ""} onchange="onItemStatusChange('${safeId}')">
+                      <option value="OK" ${status === "OK" ? "selected" : ""}>OK</option>
+                      <option value="Anomalie" ${status === "Anomalie" ? "selected" : ""}>Anomalie / Absent</option>
+                    </select>
+                  </div>
+                  ${showPressure ? `<div><label for="bar_${safeId}">Pression (bars)</label><input type="number" id="bar_${safeId}" min="0" max="400" ${isLocked ? "disabled" : ""} value="${escapeHtml(draft.pressure ?? "")}"></div>` : ""}
+                  ${showQty ? `<div><label for="qty_${safeId}">Quantité</label><input type="number" id="qty_${safeId}" min="0" ${isLocked ? "disabled" : ""} value="${escapeHtml(draft.qty ?? (Number(item.expectedQty) || 1))}"></div>` : ""}
+                </div>
+                <div id="anomBox_${safeId}" class="${status === "Anomalie" ? "" : "hidden"}">
+                  ${openAnom ? `
+                    <label for="anomMode_${safeId}">Suivi de l'anomalie ouverte</label>
+                    <select id="anomMode_${safeId}" ${isLocked ? "disabled" : ""}>
+                      <option value="update" ${draft.anomMode === "update" ? "selected" : ""}>Constat identique / mise à jour</option>
+                      <option value="worsened" ${draft.anomMode === "worsened" ? "selected" : ""}>Aggravation constatée</option>
+                      <option value="resolved" ${draft.anomMode === "resolved" ? "selected" : ""}>Résolu (demander clôture admin)</option>
+                    </select>
+                  ` : `<input type="hidden" id="anomMode_${safeId}" value="new">`}
+                  <label for="com_${safeId}">Motif / constat actuel</label>
+                  <textarea id="com_${safeId}" ${isLocked ? "disabled" : ""} placeholder="Défaut, manque, évolution...">${escapeHtml(draft.comment || "")}</textarea>
+                  ${!isLocked ? `<label for="pho_${safeId}">Photo (optionnel)</label><input type="file" id="pho_${safeId}" accept="image/*" capture="environment">` : ""}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          if (!grp.label) return rows;
+
+          const okCount = grp.items.filter(it => (activeSession.itemDrafts[it.id]?.status || "OK") === "OK").length;
+          return `
+            <details class="card verif-subvolet" style="margin:8px 0;border-left:3px solid var(--engin-color, #2563eb);">
+              <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong>${escapeHtml(grp.label)}</strong>
+                <span class="badge badge-blue">${okCount}/${grp.items.length} OK</span>
+              </summary>
+              <div style="margin-top:10px;">
+                ${rows}
+                ${!isLocked ? `
+                  <div class="row-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="markSubgroupAllOk('${sec.id}', ${gIdx})">Tout OK (${escapeHtml(grp.label)})</button>
+                  </div>
+                ` : ""}
+              </div>
+            </details>
+          `;
+        }).join("");
+
+    return `
+      <details class="card verif-volet ${isLocked ? "is-locked" : ""}" ${!isLocked && sec.id === "sec_vehicule" ? "open" : ""}>
+        <summary>
+          <div>
+            <strong>${escapeHtml(sec.title)}</strong>
+            ${isLocked ? `<div class="item-meta">🔒 Validé par ${escapeHtml(lockInfo.by)} • ${formatDate(lockInfo.at)}</div>` : ""}
+          </div>
+          <span class="badge ${isLocked ? "badge-ok" : "badge-warn"}">${isLocked ? "Validé" : "À faire"}</span>
+        </summary>
+        <div style="margin-top:12px;">
+          ${bodyHtml}
+          <div class="row-actions">
+            ${!isLocked && sec.kind === "items" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="markSectionAllOk('${sec.id}')">Tout OK</button>` : ""}
+            ${!isLocked ? `<button type="button" class="btn btn-ok btn-sm" onclick="validateSection('${sec.id}')">Confirmer ce volet</button>` : `<span class="muted">Volet verrouillé (non modifiable par un autre agent)</span>`}
+          </div>
+        </div>
+      </details>
+    `;
+  }).join("");
+
+  wrap.innerHTML = `
+    <div class="card verif-sticky">
+      <div class="row" style="justify-content:space-between;">
+        <strong>Progression ${escapeHtml(activeEngin)}</strong>
+        <span class="badge ${allDone ? "badge-ok" : "badge-blue"}">${doneCount} / ${sections.length} volets (${pct}%)</span>
+      </div>
+      <div class="verif-progress-bar"><div class="verif-progress-fill" style="width:${pct}%;"></div></div>
+      <label for="verifAgent">${otherContributors.length ? "Agent qui reprend / vérifie" : "Agent / Vérificateur"}</label>
+      <input id="verifAgent" type="text" value="${escapeHtml(activeSession.lastAgent || getLastAgent())}" placeholder="Ex : Dupont" onchange="captureDraftsToSession()">
+    </div>
+    <div id="verifPresenceBanner" class="hidden"></div>
+    ${interBanner}
+    ${sectionsHtml}
+    <div class="card">
+      <button type="button" class="btn btn-primary btn-block" ${allDone ? "" : "disabled"} onclick="confirmFullVerification()">
+        ${allDone ? `Confirmer la vérification complète — ${escapeHtml(activeEngin)}` : `Validez tous les volets pour confirmer (${doneCount}/${sections.length})`}
+      </button>
+    </div>
+  `;
+
+  if (typeof renderEnginPresenceBanner === "function") {
+    renderEnginPresenceBanner("verifPresenceBanner", activeEngin);
+  }
+}
+
+function onItemStatusChange(id) {
+  const val = document.getElementById(`res_${id}`)?.value;
+  document.getElementById(`anomBox_${id}`)?.classList.toggle("hidden", val !== "Anomalie");
+  captureDraftsToSession();
+}
+
+function markSubgroupAllOk(sectionId, groupIndex) {
+  captureDraftsToSession();
+  const sections = buildSectionsForEngin(activeEngin);
+  const sec = sections.find(s => s.id === sectionId);
+  const grp = sec?.groups?.[groupIndex];
+  if (!grp) return;
+  for (const item of grp.items) {
+    activeSession.itemDrafts[item.id] = {
+      ...(activeSession.itemDrafts[item.id] || {}),
+      status: "OK",
+      comment: ""
+    };
+  }
+  saveDB(false);
+  renderVerifSession();
+  toast(`${grp.label} passé en OK`);
+}
+
+function markSectionAllOk(sectionId) {
+  captureDraftsToSession();
+  const sections = buildSectionsForEngin(activeEngin);
+  const sec = sections.find(s => s.id === sectionId);
+  if (!sec) return;
+  for (const grp of sec.groups) {
+    for (const item of grp.items) {
+      activeSession.itemDrafts[item.id] = {
+        ...(activeSession.itemDrafts[item.id] || {}),
+        status: "OK",
+        comment: ""
+      };
+    }
+  }
+  saveDB(false);
+  renderVerifSession();
+  toast(`${sec.title} passé en OK`);
+}
+
+function requestAnomalyClosure(openAnom, agent, now, note) {
+  openAnom.updates = Array.isArray(openAnom.updates) ? openAnom.updates : [];
+  openAnom.closeRequested = true;
+  openAnom.closeRequest = {
+    date: now,
+    agent,
+    sessionId: activeSession?.id || "",
+    note: note || "Présence / état OK constaté en vérification"
+  };
+  openAnom.updates.push({
+    date: now,
+    agent,
+    mode: "close_request",
+    note: `Demande de clôture : ${openAnom.closeRequest.note}`
+  });
+}
+
+async function validateSection(sectionId) {
+  if (isVerifSubmitting || !activeSession) return;
+  captureDraftsToSession();
+  const agent = (activeSession.lastAgent || "Non précisé").trim();
+  const sections = buildSectionsForEngin(activeEngin);
+  const sec = sections.find(s => s.id === sectionId);
+  if (!sec) return;
+
+  isVerifSubmitting = true;
+  try {
+    const now = new Date().toISOString();
+    if (sec.kind === "vehicle") {
+      const d = activeSession.vehicleDraft || {};
+      const adblueIssue = d.adblue !== null && d.adblue !== undefined && d.adblue !== "OK";
+      const hasIssue = (d.niveaux || "OK") !== "OK" || adblueIssue || (d.eclairage || "OK") !== "OK" || (d.gyro || "OK") !== "OK" || d.carburant === "Réserve";
+      const parts = [`Niveaux: ${d.niveaux || "OK"}`];
+      if (d.adblue !== null && d.adblue !== undefined) parts.push(`AdBlue: ${d.adblue}`);
+      parts.push(`Éclairage: ${d.eclairage || "OK"}`, `Gyro: ${d.gyro || "OK"}`);
+
+      db.checks.unshift({
+        id: uid(), sessionId: activeSession.id, date: now, agent, engin: activeEngin, zone: "Véhicule", itemId: null,
+        itemName: `Contrôle véhicule (${d.carburant || "Plein (4/4)"})`,
+        status: hasIssue ? "Anomalie" : "OK", pressure: null, qty: parts.join(" | "), source: "Vérification"
+      });
+      if (hasIssue) {
+        db.anomalies.unshift({
+          id: uid(), date: now, agent, engin: activeEngin, zone: "Véhicule", itemId: null,
+          itemName: `Véhicule ${activeEngin}`,
+          comment: (d.comment || "").trim() || `Carburant: ${d.carburant}, ${parts.join(", ")}`,
+          photo: "", source: "Vérification", status: "À faire", updates: [],
+          closeRequested: false, closeRequest: null, deleted: false, deletedAt: null
+        });
+      }
+    } else {
+      for (const grp of sec.groups) {
+        for (const item of grp.items) {
+          const draft = activeSession.itemDrafts[item.id] || {};
+          const status = draft.status || "OK";
+          const photo = status === "Anomalie" ? await compressPhoto(document.getElementById(`pho_${item.id}`)) : "";
+          item.lastCheck = now;
+
+          db.checks.unshift({
+            id: uid(), sessionId: activeSession.id, date: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
+            itemName: item.name, status, pressure: draft.pressure || null, qty: draft.qty || null,
+            source: "Vérification"
+          });
+
+          const openAnom = getOpenAnomalyForItem(item.id);
+          if (status === "OK") {
+            if (openAnom) {
+              requestAnomalyClosure(openAnom, agent, now, "Présence / état OK validé lors de la vérification");
+            }
+          } else {
+            const note = (draft.comment || "").trim() || "Anomalie signalée en vérification";
+            if (openAnom) {
+              openAnom.updates = Array.isArray(openAnom.updates) ? openAnom.updates : [];
+              if (draft.anomMode === "resolved") {
+                requestAnomalyClosure(openAnom, agent, now, note);
+              } else {
+                openAnom.closeRequested = false;
+                openAnom.closeRequest = null;
+                openAnom.updates.push({ date: now, agent, mode: draft.anomMode || "update", note });
+                if (draft.anomMode === "worsened") {
+                  openAnom.comment = `${openAnom.comment} — [Aggravation ${formatDate(now)}] ${note}`;
+                }
+              }
+            } else {
+              db.anomalies.unshift({
+                id: uid(), date: now, agent, engin: item.engin, zone: item.zone, itemId: item.id,
+                itemName: item.name, comment: note, photo, source: "Vérification", status: "À faire",
+                updates: [], closeRequested: false, closeRequest: null, deleted: false, deletedAt: null
+              });
+            }
+          }
+        }
+      }
+    }
+
+    activeSession.validatedSections[sectionId] = { by: agent, at: now };
+    activeSession.status = "en_cours";
+    saveDB(true);
+    toast(`${sec.title} validé`);
+    renderVerifSession();
+  } finally {
+    isVerifSubmitting = false;
+  }
+}
+
+function openInterConfirmModal() {
+  document.getElementById("interConfirmModal")?.classList.remove("hidden");
+}
+
+function closeInterConfirmModal() {
+  document.getElementById("interConfirmModal")?.classList.add("hidden");
+}
+
+function confirmInterDeparture() {
+  if (!activeSession) return;
+  captureDraftsToSession();
+  activeSession.status = "inter_interrompue";
+  activeSession.interNote = (document.getElementById("interNote")?.value || "").trim() || "Départ en intervention";
+  activeSession.updatedAt = new Date().toISOString();
+  saveDB(true);
+  closeInterConfirmModal();
+  toast("Session enregistrée en INTER");
+  closeVerifSession();
+}
+
+function confirmFullVerification() {
+  if (!activeSession) return;
+  const sections = buildSectionsForEngin(activeEngin);
+  const allDone = sections.every(s => Boolean(activeSession.validatedSections?.[s.id]));
+  if (!allDone) {
+    toast("Validez tous les volets avant confirmation");
+    return;
+  }
+  const agent = (activeSession.lastAgent || getLastAgent() || "Non précisé").trim();
+  const contributors = (activeSession.contributors || []).join(", ") || agent;
+  db.checks.unshift({
+    id: uid(), sessionId: activeSession.id, date: new Date().toISOString(), agent, engin: activeEngin, zone: "Synthèse", itemId: null,
+    itemName: `Vérification complète validée (${contributors})`, status: "OK",
+    pressure: null, qty: null, source: "Synthèse"
+  });
+  activeSession.status = "validee";
+  activeSession.updatedAt = new Date().toISOString();
+  saveDB(true);
+  toast(`Vérification complète de ${activeEngin} confirmée`);
+  closeVerifSession();
+}
