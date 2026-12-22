@@ -1,1 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nouvion-sur-Meuse — Attelles &amp; MID</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/engins.css">
+</head>
+<body data-page="attelles">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo-wrap">
+        <img src="assets/ecusson-nouvion-sur-meuse.png" alt="Écusson Nouvion-sur-Meuse" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+        <span class="brand-fallback" style="display:none;">SP</span>
+      </div>
+      <div>
+        <h1>Attelles &amp; MID</h1>
+        <div class="header-sub">
+          <span class="mode-pill">HÔPITAL</span>
+          <span id="syncPill" class="pill">Local</span>
+        </div>
+      </div>
+    </div>
+    <nav class="actions">
+      <a class="btn btn-sm" href="index.html">Accueil</a>
+    </nav>
+  </header>
 
+  <main class="container">
+    <section class="card hospital-card">
+      <div class="row">
+        <h2 style="margin:0;">Prêt / retour hôpital</h2>
+        <span id="hospitalCountBadge" class="badge badge-blue">0 en cours</span>
+      </div>
+      <div class="grid-2" style="margin-top:10px;">
+        <div>
+          <label for="hospitalEnginFilter">Engin</label>
+          <select id="hospitalEnginFilter" onchange="renderHospitalBoard()">
+            <option value="ALL">Tous les engins</option>
+          </select>
+        </div>
+        <div>
+          <label for="hospitalStatusFilter">Statut</label>
+          <select id="hospitalStatusFilter" onchange="renderHospitalBoard()">
+            <option value="ALL">Tout afficher</option>
+            <option value="Hôpital">À l'hôpital</option>
+            <option value="Présent">Présents</option>
+          </select>
+        </div>
+      </div>
+      <div id="hospitalBoardList"></div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin-top:0;">Derniers mouvements</h3>
+      <div id="hospitalHistoryList"></div>
+    </section>
+  </main>
+
+  <div id="photoModal" class="modal hidden" onclick="closePhotoModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <strong id="photoModalTitle">Photo</strong>
+        <button type="button" class="btn btn-sm" onclick="closePhotoModal()">✕</button>
+      </div>
+      <img id="photoModalImg" src="" alt="Aperçu photo">
+      <div class="modal-foot">
+        <a id="photoModalLink" href="#" target="_blank" rel="noopener" class="btn btn-sm">Ouvrir l'original</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/attelles.js"></script>
+</body>
+</html>
