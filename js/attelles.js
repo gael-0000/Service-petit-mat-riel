@@ -25,7 +25,7 @@ function renderHospitalBoard() {
   const enginFilter = document.getElementById("hospitalEnginFilter")?.value || "ALL";
   const statusFilter = document.getElementById("hospitalStatusFilter")?.value || "ALL";
 
-  const base = (db.items || []).filter(i => isHospitalEligible(i) && isHospitalSupport(i.engin));
+  const base = (db.items || []).filter(i => !i.deleted && !i.suiviHidden && isHospitalEligible(i) && isHospitalSupport(i.engin));
   const atHospital = base.filter(i => (i.statut || "Présent") === "Hôpital");
   const badge = document.getElementById("hospitalCountBadge");
   if (badge) badge.textContent = `${atHospital.length} à l'hôpital`;
@@ -73,12 +73,15 @@ function renderHospitalBoard() {
 function setHospitalStatut(itemId, statut) {
   const item = (db.items || []).find(i => i.id === itemId);
   if (!item) return;
+  const now = new Date().toISOString();
   const agent = (document.getElementById("hospAgent")?.value || getLastAgent() || "Non précisé").trim();
   saveLastAgent(agent);
   item.statut = statut;
+  item.suiviHidden = false;
   item.statutNote = (document.getElementById(`hospNote_${itemId}`)?.value || "").trim();
   item.statutBy = agent;
-  item.statutDate = new Date().toISOString();
+  item.statutDate = now;
+  item.updatedAt = now;
   saveDB(true);
   toast(`${item.name} → ${statut}`);
   renderHospitalBoard();
