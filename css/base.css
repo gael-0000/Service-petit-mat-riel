@@ -244,14 +244,28 @@ main.container,
 .btn-sm { min-height: 38px; padding: 7px 12px; font-size: 0.82rem; border-radius: 9px; }
 .btn-block { width: 100%; }
 
-.topbar .actions .btn, header .actions .btn {
+.topbar .actions .btn,
+.topbar .actions a,
+header .actions .btn,
+header .actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 36px;
-  background: rgba(255, 255, 255, 0.13);
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   color: #fff;
 }
-.topbar .actions .btn:hover:not(:disabled), header .actions .btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.22);
+.topbar .actions .btn:hover:not(:disabled),
+.topbar .actions a:hover,
+header .actions .btn:hover:not(:disabled),
+header .actions a:hover {
+  background: rgba(255, 255, 255, 0.24);
   filter: none;
 }
 
@@ -268,7 +282,7 @@ input:focus, select:focus, textarea:focus {
 }
 textarea { min-height: 74px; resize: vertical; }
 
-/* Onglets Admin — couleurs dédiées pour repérage instantané */
+/* Onglets Admin — couleurs dédiées + défilement horizontal */
 .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
