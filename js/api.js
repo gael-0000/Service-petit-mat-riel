@@ -433,9 +433,14 @@ function isHospitalEligible(item) {
   if (/\bact\b/i.test(name)) return false;
   return /\b(atelle|attelle|mid)\b/i.test(name);
 }
-function isHospitalSupport(engin) {
+function isHospitalSupport(engin, item = null) {
   const e = String(engin || "").trim().toLowerCase();
-  return e === "vsav" || e === "lot iups" || e === "iups";
+  if (e === "vsav" || e === "lot iups" || e === "iups" || e === "q iups" || e === "q-iups") return true;
+  if (item && item.lotId && Array.isArray(db?.lots)) {
+    const lot = db.lots.find(l => String(l.id) === String(item.lotId));
+    if (lot && /\bq?iups\b/i.test(String(lot.nom || ""))) return true;
+  }
+  return false;
 }
 function hasAdblue(engin) {
   const s = enginSlug(engin);
