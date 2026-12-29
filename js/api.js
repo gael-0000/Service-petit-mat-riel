@@ -8,6 +8,10 @@ let isAdmin = false;
 let adminToken = "";
 let remotePresence = {}; // { [engin]: { clientId, agent, updatedAt } }
 
+const SYNC_EPOCH_KEY = (typeof STORAGE_KEY !== "undefined")
+  ? `${STORAGE_KEY}_sync_epoch`
+  : "caserne_nouvion_v5_sync_epoch";
+
 // Identifiant client et état local
 function getClientId() {
   const key = (typeof CLIENT_ID_KEY !== "undefined") ? CLIENT_ID_KEY : "caserne_nouvion_v5_client_id";
@@ -17,6 +21,15 @@ function getClientId() {
     localStorage.setItem(key, id);
   }
   return id;
+}
+
+function getLocalSyncEpoch() {
+  return localStorage.getItem(SYNC_EPOCH_KEY) || "";
+}
+
+function setLocalSyncEpoch(epoch) {
+  if (epoch) localStorage.setItem(SYNC_EPOCH_KEY, String(epoch));
+  else localStorage.removeItem(SYNC_EPOCH_KEY);
 }
 
 function loadDB() {
@@ -92,18 +105,23 @@ function mergeArraysById(localArr, cloudArr, dateFields) {
     const cloudTs = Math.max(...allFields.map(f => toMs(existing[f])));
     const merged = localTs > cloudTs ? { ...existing, ...row } : { ...row, ...existing };
 
+    const localDel = Boolean(row.deleted);
+    const cloudDel = Boolean(existing.deleted);
     const localDelMs = toMs(row.deletedAt);
     const cloudDelMs = toMs(existing.deletedAt);
     const maxNonDelMs = Math.max(...dateFields.map(f => Math.max(toMs(row[f]), toMs(existing[f]))));
-    if (cloudDelMs > localDelMs && cloudDelMs >= maxNonDelMs) {
+
+    if (cloudDel && !localDel && cloudDelMs >= localDelMs && cloudDelMs >= maxNonDelMs) {
       merged.deleted = true;
       merged.deletedAt = existing.deletedAt;
-    } else if (localDelMs > cloudDelMs && localDelMs >= maxNonDelMs) {
+    } else if (localDel && !cloudDel && localDelMs >= cloudDelMs && localDelMs >= maxNonDelMs) {
       merged.deleted = true;
       merged.deletedAt = row.deletedAt;
-    } else if (row.deleted && !existing.deleted) {
+    } else if (localDel && cloudDel) {
       merged.deleted = true;
-      merged.deletedAt = row.deletedAt || new Date().toISOString();
+      merged.deletedAt = cloudDelMs >= localDelMs ? existing.deletedAt : row.deletedAt;
+    } else {
+      merged.deleted = false;
     }
 
     if (row._localOnly) merged._localOnly = true;
@@ -194,6 +212,7 @@ function buildSyncPayload(includeEngins = isAdmin) {
     action: "sync",
     token: adminToken || "",
     clientId: getClientId(),
+    syncEpoch: getLocalSyncEpoch(),
     presence: activePresence,
     engins: includeEngins && Array.isArray(db.engins) ? db.engins : [],
     lots: includeEngins && Array.isArray(db.lots) ? db.lots : undefined,
@@ -209,8 +228,12 @@ function buildSyncPayload(includeEngins = isAdmin) {
 
 async function flushQueue() {
   if (!SHEET_API_URL || !pendingQueue.length || !navigator.onLine) return;
+  const localEpoch = getLocalSyncEpoch();
   const remaining = [];
   for (const job of pendingQueue) {
+    if (localEpoch && job.syncEpoch && job.syncEpoch !== localEpoch) {
+      continue; // Ignore les vieilles files d'attente d'avant un reset/forceReplace
+    }
     try {
       await fetch(SHEET_API_URL, {
         method: "POST",
@@ -246,6 +269,23 @@ async function syncFromCloud(showToast) {
     }
     if (cloud && Array.isArray(cloud.items)) {
       const migratedCloud = migrateDB(cloud);
+      const cloudEpoch = String(cloud.syncEpoch || "");
+      const localEpoch = getLocalSyncEpoch();
+      const epochChanged = Boolean(cloudEpoch && localEpoch && cloudEpoch !== localEpoch);
+
+      if (epochChanged) {
+        pendingQueue = [];
+        saveQueue();
+        db = migratedCloud;
+        setLocalSyncEpoch(cloudEpoch);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        updateSyncBadge("Sheets OK");
+        if (showToast) toast("Base réinitialisée depuis Sheets");
+        return;
+      }
+
+      if (cloudEpoch) setLocalSyncEpoch(cloudEpoch);
+
       const mergedSectionOrder = {
         ...(db.sectionOrder || {}),
         ...(migratedCloud.sectionOrder || {})
@@ -302,8 +342,10 @@ async function forcePushToCloud() {
   if (!isAdmin || !adminToken) { toast("Connexion Admin requise"); return; }
   if (!confirm("Forcer l'envoi vers Google Sheets et écraser l'état actuel du classeur avec cet appareil ?")) return;
 
+  const nextEpoch = new Date().toISOString();
   const payload = {
     ...buildSyncPayload(true),
+    syncEpoch: nextEpoch,
     forceReplace: true
   };
   updateSyncBadge("Force...");
@@ -314,6 +356,9 @@ async function forcePushToCloud() {
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload)
     });
+    pendingQueue = [];
+    saveQueue();
+    setLocalSyncEpoch(nextEpoch);
     toast("Envoi forcé lancé — synchro dans 4 s");
     setTimeout(() => syncFromCloud(true), 4000);
   } catch {
