@@ -9,6 +9,7 @@ const AGENT_STORAGE_KEY = `${STORAGE_KEY}_last_agent`;
 const PIN_LOCK_KEY = `${STORAGE_KEY}_pin_lock_until`;
 const PIN_FAIL_KEY = `${STORAGE_KEY}_pin_fails`;
 const ENGIN_COLOR_STORAGE_KEY = `${STORAGE_KEY}_engin_colors_v1`;
+const SYNC_EPOCH_STORAGE_KEY = `${STORAGE_KEY}_sync_epoch`;
 
 const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbxLsliPo-HBOcEYo5kSGjzZ87ESVhmLdY6gqply8rTfjl74XO_IBxX57uJ-iz__cz0Cew/exec";
 
@@ -46,6 +47,17 @@ const DEFAULT_DB = {
   sectionOrder: {}
 };
 
+function parseBoolConfig_(val, fallback = false) {
+  if (val === true || val === false) return val;
+  if (val === 1 || val === 0) return Boolean(val);
+  if (typeof val === "string") {
+    const s = val.trim().toLowerCase();
+    if (["true", "1", "oui"].includes(s)) return true;
+    if (["false", "0", "non"].includes(s)) return false;
+  }
+  return fallback;
+}
+
 function migrateItem(raw) {
   const item = raw && typeof raw === "object" ? { ...raw } : {};
   const zone = String(item.zone || "Général").trim() || "Général";
@@ -64,9 +76,10 @@ function migrateItem(raw) {
     }
   }
 
-  const deleted = Boolean(item.deleted);
+  const deleted = parseBoolConfig_(item.deleted, false);
   const deletedAt = item.deletedAt || null;
   const updatedAt = item.updatedAt || deletedAt || item.statutDate || item.lastCheck || null;
+  const suiviHidden = parseBoolConfig_(item.suiviHidden, false);
 
   return {
     ...item,
@@ -85,6 +98,7 @@ function migrateItem(raw) {
     statutNote: item.statutNote || "",
     statutBy: item.statutBy || "",
     statutDate: item.statutDate || null,
+    suiviHidden,
     deleted,
     deletedAt,
     updatedAt
@@ -100,19 +114,19 @@ function migrateDB(raw) {
     ? src.engins.map((e, idx) =>
         typeof e === "string"
           ? { id: `eng_${idx}`, nom: e, actif: true, ordre: idx + 1 }
-          : { ...e, actif: e.actif !== false, ordre: Number(e.ordre) || idx + 1 }
+          : { ...e, actif: parseBoolConfig_(e.actif, true), ordre: Number(e.ordre) || idx + 1 }
       )
     : [];
 
   const lots = Array.isArray(src.lots)
-    ? src.lots.map(l => ({ ...l, actif: l.actif !== false, freq: l.freq || "Mensuelle" }))
+    ? src.lots.map(l => ({ ...l, actif: parseBoolConfig_(l.actif, true), freq: l.freq || "Mensuelle" }))
     : [];
 
   const items = Array.isArray(src.items) ? src.items.map(migrateItem) : [];
   const checks = Array.isArray(src.checks) ? src.checks : [];
   const anomalies = Array.isArray(src.anomalies)
     ? src.anomalies.map(a => {
-        const deleted = Boolean(a.deleted);
+        const deleted = parseBoolConfig_(a.deleted, false);
         const deletedAt = a.deletedAt || null;
         const updates = Array.isArray(a.updates) ? a.updates : [];
         const lastUpdate = updates.length ? updates[updates.length - 1]?.date : null;
@@ -132,7 +146,7 @@ function migrateDB(raw) {
   const verifSessions = Array.isArray(src.verifSessions)
     ? src.verifSessions.map(s => ({
         ...s,
-        deleted: Boolean(s.deleted),
+        deleted: parseBoolConfig_(s.deleted, false),
         deletedAt: s.deletedAt || null,
         updatedAt: s.updatedAt || s.deletedAt || null
       }))
