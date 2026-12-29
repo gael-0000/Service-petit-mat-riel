@@ -170,6 +170,7 @@ async function addItem() {
   const sousPartie = isGrouped ? (document.getElementById("addSousPartie")?.value || "").trim() : "";
   const zone = (document.getElementById("addZone")?.value || "").trim() || (sac || "Général");
   const photo = await compressPhoto(document.getElementById("addPhoto"));
+  const now = new Date().toISOString();
 
   db.items.unshift(migrateItem({
     id: uid(),
@@ -185,8 +186,10 @@ async function addItem() {
     freq: document.getElementById("addFreq")?.value || "Hebdomadaire",
     photo,
     statut: "Présent",
+    suiviHidden: false,
     deleted: false,
-    deletedAt: null
+    deletedAt: null,
+    updatedAt: now
   }));
   saveDB(true);
   toast("Ajouté à l'inventaire");
@@ -197,7 +200,7 @@ function deleteItem(id) {
   if (!isAdmin || !confirm("Retirer ce matériel ?")) return;
   const now = new Date().toISOString();
   db.items = db.items.map(i =>
-    i.id === id ? { ...i, deleted: true, deletedAt: now, statutDate: now } : i
+    i.id === id ? { ...i, deleted: true, deletedAt: now, statutDate: now, updatedAt: now } : i
   );
   saveDB(true);
   renderAdminInventory();
@@ -225,6 +228,7 @@ function renderAdminInventory() {
           <div>
             <strong>${escapeHtml(item.name)}</strong>
             <span class="badge badge-blue">${escapeHtml(item.statut || "Présent")}</span>
+            ${item.suiviHidden ? `<span class="badge badge-warn">Hors suivi</span>` : ""}
             <div class="item-meta">${escapeHtml(item.engin)} • ${escapeHtml(loc)} • ${escapeHtml(item.freq)}</div>
           </div>
           ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" class="item-photo" alt="${escapeHtml(item.name)}" data-photo-src="${escapeHtml(item.photo)}" data-photo-title="${escapeHtml(item.name)}">` : ""}
@@ -237,11 +241,14 @@ function renderAdminInventory() {
 
 // Anomalies, suivi terrain & sessions INTER
 function setAnomStatus(id, status) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
+  const now = new Date().toISOString();
   const noteInput = document.getElementById(`anomNote_${id}`);
   if (noteInput) a.adminNote = noteInput.value.trim();
   a.status = status;
+  a.updatedAt = now;
   if (status === "Géré") {
     a.closeRequested = false;
     a.closeRequest = null;
@@ -252,6 +259,7 @@ function setAnomStatus(id, status) {
 }
 
 function confirmCloseAnomaly(id) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
   const now = new Date().toISOString();
@@ -268,6 +276,7 @@ function confirmCloseAnomaly(id) {
   a.status = "Géré";
   a.closeRequested = false;
   a.closeRequest = null;
+  a.updatedAt = now;
   saveDB(true);
   renderAdminAnomalies();
   renderAnomalyAlertBanner();
@@ -275,6 +284,7 @@ function confirmCloseAnomaly(id) {
 }
 
 function rejectCloseAnomaly(id) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
   const now = new Date().toISOString();
@@ -288,6 +298,7 @@ function rejectCloseAnomaly(id) {
   a.closeRequested = false;
   a.closeRequest = null;
   if (a.status === "Géré") a.status = "En cours";
+  a.updatedAt = now;
   saveDB(true);
   renderAdminAnomalies();
   renderAnomalyAlertBanner();
@@ -295,9 +306,11 @@ function rejectCloseAnomaly(id) {
 }
 
 function saveAnomNote(id) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
   a.adminNote = (document.getElementById(`anomNote_${id}`)?.value || "").trim();
+  a.updatedAt = new Date().toISOString();
   saveDB(true);
   toast("Note enregistrée");
 }
@@ -306,7 +319,7 @@ function deleteAnomaly(id) {
   if (!isAdmin || !confirm("Supprimer définitivement cette anomalie ?")) return;
   const now = new Date().toISOString();
   db.anomalies = db.anomalies.map(a =>
-    a.id === id ? { ...a, deleted: true, deletedAt: now, date: now } : a
+    a.id === id ? { ...a, deleted: true, deletedAt: now, date: now, updatedAt: now } : a
   );
   saveDB(true);
   renderAdminAnomalies();
@@ -381,6 +394,7 @@ function renderAdminInter() {
 }
 
 function archiveSession(id) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const now = new Date().toISOString();
   db.verifSessions = (db.verifSessions || []).map(s =>
     s.id === id ? { ...s, status: "archivee", deleted: true, deletedAt: now, updatedAt: now } : s
@@ -392,7 +406,7 @@ function archiveSession(id) {
 }
 
 function cancelSession(id) {
-  if (!confirm("Annuler et supprimer cette session INTER ?")) return;
+  if (!isAdmin || !confirm("Annuler et supprimer cette session INTER ?")) return;
   const now = new Date().toISOString();
   db.verifSessions = (db.verifSessions || []).map(s =>
     s.id === id ? { ...s, status: "annulee", deleted: true, deletedAt: now, updatedAt: now } : s
@@ -404,21 +418,45 @@ function cancelSession(id) {
 }
 
 function setItemStatut(id, statut) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const item = db.items.find(i => i.id === id);
   if (!item) return;
+  const now = new Date().toISOString();
   item.statut = statut;
+  item.suiviHidden = false;
   item.statutNote = (document.getElementById(`suiviNote_${id}`)?.value || "").trim();
   item.statutBy = "Admin";
-  item.statutDate = new Date().toISOString();
+  item.statutDate = now;
+  item.updatedAt = now;
   saveDB(true);
   renderAdminSuivi();
+}
+
+function removeItemFromSuivi(id) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
+  const item = db.items.find(i => i.id === id);
+  if (!item) return;
+  const now = new Date().toISOString();
+  item.statut = "Présent";
+  item.suiviHidden = true;
+  item.statutNote = (document.getElementById(`suiviNote_${id}`)?.value || "").trim();
+  item.statutBy = "Admin";
+  item.statutDate = now;
+  item.updatedAt = now;
+  saveDB(true);
+  renderAdminSuivi();
+  toast(`${item.name} retiré du suivi`);
 }
 
 function renderAdminSuivi() {
   const wrap = document.getElementById("adminSuiviList");
   if (!wrap) return;
   const filter = document.getElementById("suiviFilterStatut")?.value || "ABSENT";
-  const list = db.items.filter(i => !i.deleted && (filter === "ALL" ? true : (i.statut || "Présent") !== "Présent"));
+  const list = db.items.filter(i =>
+    !i.deleted &&
+    !i.suiviHidden &&
+    (filter === "ALL" ? true : (i.statut || "Présent") !== "Présent")
+  );
   wrap.innerHTML = list.length ? list.map(i => `
     <div class="item-row">
       <strong>${escapeHtml(i.name)}</strong> <span class="badge badge-warn">${escapeHtml(i.statut || "Présent")}</span>
@@ -429,6 +467,7 @@ function renderAdminSuivi() {
         <button type="button" class="btn btn-primary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','Hôpital')">Hôpital</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','En réparation')">Réparation</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','En révision')">Révision</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="removeItemFromSuivi('${escapeHtml(i.id)}')">Retirer du suivi</button>
       </div>
     </div>
   `).join("") : `<div class="empty-state"><strong>Tout est présent</strong></div>`;
