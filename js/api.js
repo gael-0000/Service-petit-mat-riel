@@ -255,13 +255,9 @@ async function syncFromCloud(showToast) {
     if (showToast) toast("Mode local actif");
     return;
   }
-  const hadQueue = pendingQueue.length > 0;
-  await flushQueue();
-  if (hadQueue) {
-    await new Promise(r => setTimeout(r, 1500));
-  }
   updateSyncBadge("Synchro...");
   try {
+    // 1. On lit d'abord Sheets pour vérifier le syncEpoch avant d'envoyer quoi que ce soit
     const res = await fetch(SHEET_API_URL, { cache: "no-store" });
     const cloud = await res.json();
     if (cloud && cloud.presence && typeof cloud.presence === "object") {
@@ -271,7 +267,8 @@ async function syncFromCloud(showToast) {
       const migratedCloud = migrateDB(cloud);
       const cloudEpoch = String(cloud.syncEpoch || "");
       const localEpoch = getLocalSyncEpoch();
-      const epochChanged = Boolean(cloudEpoch && localEpoch && cloudEpoch !== localEpoch);
+      // Si le serveur a un epoch et qu'il diffère du local (y compris si le local était vide)
+      const epochChanged = Boolean(cloudEpoch && cloudEpoch !== localEpoch);
 
       if (epochChanged) {
         pendingQueue = [];
@@ -285,6 +282,11 @@ async function syncFromCloud(showToast) {
       }
 
       if (cloudEpoch) setLocalSyncEpoch(cloudEpoch);
+
+      // 2. Seulement si l'epoch est identique, on vide la file d'attente hors-ligne
+      if (pendingQueue.length > 0) {
+        await flushQueue();
+      }
 
       const mergedSectionOrder = {
         ...(db.sectionOrder || {}),
