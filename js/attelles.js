@@ -8,13 +8,39 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
+function isIupsLotName_(name) {
+  return /\bq?iups\b/i.test(String(name || ""));
+}
+
+function getIupsLotIds_() {
+  return new Set(
+    (db.lots || [])
+      .filter(l => isIupsLotName_(l.nom))
+      .map(l => String(l.id))
+  );
+}
+
+function isItemInIupsLot(item) {
+  if (!item) return false;
+  const lotIds = getIupsLotIds_();
+  if (item.lotId && lotIds.has(String(item.lotId))) return true;
+  return isIupsLotName_(item.engin) || isIupsLotName_(item.zone);
+}
+
 function populateHospitalEngins() {
   const sel = document.getElementById("hospitalEnginFilter");
   if (!sel) return;
   const current = sel.value || "ALL";
-  const engins = getEnginsList().filter(isHospitalSupport);
-  sel.innerHTML = `<option value="ALL">Tous les engins</option>` + engins.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
-  sel.value = current;
+  const engins = getEnginsList().filter(e => isHospitalSupport(e));
+  const hasIups = (db.lots || []).some(l => isIupsLotName_(l.nom)) ||
+    (db.items || []).some(i => !i.deleted && isItemInIupsLot(i));
+  const options = [...engins];
+  if (hasIups && !options.some(e => isIupsLotName_(e))) {
+    options.push("Lot IUPS");
+  }
+  sel.innerHTML = `<option value="ALL">Tous les engins</option>` +
+    options.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("");
+  sel.value = Array.from(sel.options).some(o => o.value === current) ? current : "ALL";
 }
 
 function renderHospitalBoard() {
@@ -25,13 +51,21 @@ function renderHospitalBoard() {
   const enginFilter = document.getElementById("hospitalEnginFilter")?.value || "ALL";
   const statusFilter = document.getElementById("hospitalStatusFilter")?.value || "ALL";
 
-  const base = (db.items || []).filter(i => !i.deleted && !i.suiviHidden && isHospitalEligible(i) && isHospitalSupport(i.engin));
+  const base = (db.items || []).filter(i =>
+    !i.deleted &&
+    !i.suiviHidden &&
+    isHospitalEligible(i) &&
+    (isHospitalSupport(i.engin, i) || isItemInIupsLot(i))
+  );
   const atHospital = base.filter(i => (i.statut || "Présent") === "Hôpital");
   const badge = document.getElementById("hospitalCountBadge");
   if (badge) badge.textContent = `${atHospital.length} à l'hôpital`;
 
   const list = base.filter(i => {
-    const okEngin = enginFilter === "ALL" || i.engin === enginFilter;
+    const okEngin =
+      enginFilter === "ALL" ||
+      i.engin === enginFilter ||
+      (isIupsLotName_(enginFilter) && isItemInIupsLot(i));
     const okStatus = statusFilter === "ALL" || (i.statut || "Présent") === statusFilter;
     return okEngin && okStatus;
   });
@@ -44,13 +78,15 @@ function renderHospitalBoard() {
   ` + (list.length ? list.map(item => {
     const s = item.statut || "Présent";
     const isHosp = s === "Hôpital";
+    const lot = (db.lots || []).find(l => String(l.id) === String(item.lotId));
+    const lotLabel = lot ? ` • ${lot.nom}` : "";
     return `
       <div class="item-row">
         <div class="item-head">
           <div>
             <strong>${escapeHtml(item.name)}</strong>
             <span class="badge ${isHosp ? "badge-blue" : "badge-ok"}">${escapeHtml(s)}</span>
-            <div class="item-meta">${escapeHtml(item.engin)} • ${escapeHtml(item.zone)}${item.statutDate ? ` • ${formatDate(item.statutDate)}` : ""}${item.statutBy ? ` • ${escapeHtml(item.statutBy)}` : ""}</div>
+            <div class="item-meta">${escapeHtml(item.engin || "Lot")}${escapeHtml(lotLabel)} • ${escapeHtml(item.zone)}${item.statutDate ? ` • ${formatDate(item.statutDate)}` : ""}${item.statutBy ? ` • ${escapeHtml(item.statutBy)}` : ""}</div>
           </div>
         </div>
         <input id="hospNote_${escapeHtml(item.id)}" type="text" value="${escapeHtml(item.statutNote || "")}" placeholder="Destination / remarque...">
