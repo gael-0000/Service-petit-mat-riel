@@ -75,7 +75,7 @@ function toMs(v) {
 }
 
 function mergeArraysById(localArr, cloudArr, dateFields) {
-  const allFields = [...dateFields, "deletedAt"];
+  const allFields = [...dateFields, "deletedAt", "updatedAt"];
   const map = new Map();
   (cloudArr || []).forEach(row => {
     if (row && row.id) map.set(String(row.id), { ...row });
@@ -254,9 +254,9 @@ async function syncFromCloud(showToast) {
         engins: migratedCloud.engins.length ? migratedCloud.engins : db.engins,
         lots: migratedCloud.lots.length ? migratedCloud.lots : db.lots,
         sectionOrder: mergedSectionOrder,
-        items: mergeArraysById(db.items, migratedCloud.items, ["lastCheck", "statutDate"]),
+        items: mergeArraysById(db.items, migratedCloud.items, ["lastCheck", "statutDate", "updatedAt"]),
         checks: mergeArraysById(db.checks, migratedCloud.checks, ["date"]),
-        anomalies: mergeArraysById(db.anomalies, migratedCloud.anomalies, ["date"]),
+        anomalies: mergeArraysById(db.anomalies, migratedCloud.anomalies, ["date", "updatedAt"]),
         verifSessions: mergeArraysById(db.verifSessions, migratedCloud.verifSessions, ["updatedAt"])
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
@@ -382,7 +382,12 @@ function getLotStatus(lot) {
 }
 
 function isAriItem(item) { return item.type === "pression" || /\bari\b/i.test(item.name || ""); }
-function isHospitalEligible(item) { return /\b(atelle|attelle|mid)\b/i.test(`${item.name || ""} ${item.zone || ""}`); }
+function isHospitalEligible(item) {
+  if (!item || item.deleted || item.suiviHidden) return false;
+  const name = String(item.name || "");
+  if (/\bact\b/i.test(name)) return false;
+  return /\b(atelle|attelle|mid)\b/i.test(name);
+}
 function isHospitalSupport(engin) {
   const e = String(engin || "").trim().toLowerCase();
   return e === "vsav" || e === "lot iups" || e === "iups";
