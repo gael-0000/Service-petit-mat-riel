@@ -124,50 +124,11 @@ function migrateDB(raw) {
 
   const items = Array.isArray(src.items) ? src.items.map(migrateItem) : [];
   const checks = Array.isArray(src.checks) ? src.checks : [];
+
   const anomalies = Array.isArray(src.anomalies)
     ? src.anomalies.map(a => {
         const deleted = parseBoolConfig_(a.deleted, false);
         const deletedAt = a.deletedAt || null;
         const updates = Array.isArray(a.updates) ? a.updates : [];
         const lastUpdate = updates.length ? updates[updates.length - 1]?.date : null;
-        const updatedAt = a.updatedAt || deletedAt || a.resolvedAt || lastUpdate || a.date || null;
-        return {
-          ...a,
-          status: a.status || "À faire",
-          updates,
-          deleted,
-          deletedAt,
-          updatedAt,
-          resolvedAt: a.resolvedAt || null
-        };
-      })
-    : [];
-
-  const verifSessions = Array.isArray(src.verifSessions)
-    ? src.verifSessions.map(s => ({
-        ...s,
-        deleted: parseBoolConfig_(s.deleted, false),
-        deletedAt: s.deletedAt || null,
-        updatedAt: s.updatedAt || s.deletedAt || null
-      }))
-    : [];
-
-  const sectionOrder =
-    src.sectionOrder && typeof src.sectionOrder === "object" && !Array.isArray(src.sectionOrder)
-      ? Object.fromEntries(
-          Object.entries(src.sectionOrder).map(([k, v]) => [k, Array.isArray(v) ? v.map(String) : []])
-        )
-      : {};
-
-  return { engins, lots, items, checks, anomalies, verifSessions, sectionOrder };
-}
-window.addEventListener("error", (e) => {
-  console.error("[BUG]", e.message, e.filename, e.lineno);
-  const logs = JSON.parse(localStorage.getItem("pm_error_log") || "[]");
-  logs.unshift({ at: new Date().toISOString(), msg: e.message, file: e.filename, line: e.lineno });
-  localStorage.setItem("pm_error_log", JSON.stringify(logs.slice(0, 20)));
-});
-
-window.addEventListener("unhandledrejection", (e) => {
-  console.error("[PROMESSE]", e.reason);
-});
+        const status = a.status ||
