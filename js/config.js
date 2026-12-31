@@ -161,3 +161,13 @@ function migrateDB(raw) {
 
   return { engins, lots, items, checks, anomalies, verifSessions, sectionOrder };
 }
+window.addEventListener("error", (e) => {
+  console.error("[BUG]", e.message, e.filename, e.lineno);
+  const logs = JSON.parse(localStorage.getItem("pm_error_log") || "[]");
+  logs.unshift({ at: new Date().toISOString(), msg: e.message, file: e.filename, line: e.lineno });
+  localStorage.setItem("pm_error_log", JSON.stringify(logs.slice(0, 20)));
+});
+
+window.addEventListener("unhandledrejection", (e) => {
+  console.error("[PROMESSE]", e.reason);
+});
