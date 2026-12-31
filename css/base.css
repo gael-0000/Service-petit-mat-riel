@@ -92,8 +92,7 @@ body::before {
   z-index: 0;
 }
 
-main.container,
-.toast {
+main.container {
   position: relative;
   z-index: 1;
 }
@@ -306,44 +305,3 @@ textarea { min-height: 74px; resize: vertical; }
 .chip[data-tab="inv"].active,
 .chip[data-tab="hist"].active,
 .chip[data-tab="engins"].active,
-.chip[data-tab="ordre"].active,
-.chip[data-tab="lots"].active,
-.chip[data-tab="save"].active {
-  background: var(--primary-dark) !important;
-}
-.chip[data-tab="anom"].active,
-.chip[data-tab="inter"].active,
-.chip[data-tab="suivi"].active,
-.chip[data-tab="bilan"].active {
-  background: #b45309 !important;
-}
-
-.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.01em; }
-.badge-ok { background: var(--ok-bg); color: var(--ok); }
-.badge-warn { background: var(--warn-bg); color: var(--warn); }
-.badge-bad { background: var(--bad-bg); color: var(--bad); }
-.badge-blue { background: var(--blue-bg); color: var(--blue); }
-
-/* Listes, suivi & alertes */
-.item-row { border: 1px solid var(--border); border-radius: 13px; padding: 12px 13px; margin-bottom: 10px; background: var(--card); transition: border-color 0.15s ease; }
-.item-row.has-open-anom { border-left: 4px solid var(--gold); background: linear-gradient(90deg, var(--warn-bg) 0%, var(--card) 26%); }
-.item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
-.item-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-.item-photo { width: 66px; height: 66px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); flex-shrink: 0; }
-.row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.engin-line { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--border); }
-.engin-line:last-child { border-bottom: none; }
-
-.alert-banner {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-  background: var(--bad-bg);
-  border: 1px solid rgba(185, 28, 28, 0.32); border-left: 5px solid var(--red);
-  color: var(--red-dark); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px;
-}
-
-.anom-open-note {
-  margin: 6px 0 8px; padding: 9px 11px; border-radius: 10px;
-  background: var(--warn-bg); border: 1px solid rgba(146, 64, 14, 0.25); color: var(--text); font-size: 0.8rem;
-}
-
-.anom-followup { margin-top: 8px; padding-top: 8px; border-top
