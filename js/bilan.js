@@ -2,6 +2,17 @@
 // Bilan mensuel imprimable (PDF) & archivage / purge sécurisée
 // ==========================================================================
 
+function bilanEscape(v) {
+  if (typeof escapeHtml === "function") return escapeHtml(v);
+  return String(v ?? "").replace(/[&<>"']/g, m => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[m]));
+}
+
 function getPreviousMonthYm() {
   const d = new Date();
   d.setMonth(d.getMonth() - 1);
@@ -10,14 +21,18 @@ function getPreviousMonthYm() {
 
 function getMonthBounds(ym) {
   const [y, m] = String(ym).split("-").map(Number);
-  const start = new Date(y, m - 1, 1, 0, 0, 0, 0);
-  const end = new Date(y, m, 0, 23, 59, 59, 999);
+  const start = new Date(y, (m || 1) - 1, 1, 0, 0, 0, 0);
+  const end = new Date(y, m || 1, 0, 23, 59, 59, 999);
   return { year: y, month: m, startMs: start.getTime(), endMs: end.getTime(), daysInMonth: end.getDate() };
 }
 
 function getExpectedChecksForMonth(item) {
-  if (!isItemAvailableForVerif(item)) return 0;
-  const freqDays = getFreqDays(item.freq);
+  const available = typeof isItemAvailableForVerif === "function"
+    ? isItemAvailableForVerif(item)
+    : (!item?.deleted && String(item?.statut || "Présent").toLowerCase() === "présent");
+  if (!available) return 0;
+
+  const freqDays = typeof getFreqDays === "function" ? getFreqDays(item.freq) : 14;
   if (freqDays <= 7) return 4;
   if (freqDays <= 14) return 2;
   if (freqDays <= 31) return 1;
@@ -34,9 +49,10 @@ function formatDurationHours(avgMs) {
 function buildMonthlyReport(ym) {
   const { startMs, endMs } = getMonthBounds(ym);
   const sixMonthsAgoMs = startMs - 180 * 24 * 3600 * 1000;
+  const safeDb = (typeof db !== "undefined" && db) ? db : {};
 
-  const activeItems = (db.items || []).filter(i => !i.deleted);
-  const checksInMonth = (db.checks || []).filter(c => {
+  const activeItems = (safeDb.items || []).filter(i => !i.deleted);
+  const checksInMonth = (safeDb.checks || []).filter(c => {
     const t = toMs(c.date);
     return t >= startMs && t <= endMs;
   });
@@ -48,7 +64,7 @@ function buildMonthlyReport(ym) {
     checksByItem.set(key, (checksByItem.get(key) || 0) + 1);
   });
 
-  const engins = getEnginsList();
+  const engins = typeof getEnginsList === "function" ? getEnginsList() : [];
   const byEngin = {};
   engins.forEach(e => {
     byEngin[e] = { engin: e, expected: 0, doneCapped: 0, doneRaw: 0, openAnom: 0, closedAnom: 0 };
@@ -66,13 +82,14 @@ function buildMonthlyReport(ym) {
     totalDoneCapped += capped;
 
     const e = String(item.engin || "").trim();
+    if (!e) return;
     if (!byEngin[e]) byEngin[e] = { engin: e, expected: 0, doneCapped: 0, doneRaw: 0, openAnom: 0, closedAnom: 0 };
     byEngin[e].expected += exp;
     byEngin[e].doneCapped += capped;
     byEngin[e].doneRaw += raw;
   });
 
-  const anomalies = (db.anomalies || []).filter(a => !a.deleted);
+  const anomalies = (safeDb.anomalies || []).filter(a => !a.deleted);
   const createdInMonth = anomalies.filter(a => {
     const t = toMs(a.date);
     return t >= startMs && t <= endMs;
@@ -130,13 +147,13 @@ function buildMonthlyReport(ym) {
     .filter(r => r.countMonth >= 2 || r.count6m >= 3)
     .sort((a, b) => (b.countMonth - a.countMonth) || (b.count6m - a.count6m));
 
-  const hospitalItems = activeItems.filter(i =>
-    isHospitalSupport(i.engin, i) &&
-    isHospitalEligible(i) &&
-    String(i.statut || "").toLowerCase().includes("hop")
-  );
+  const hospitalItems = activeItems.filter(i => {
+    const sup = typeof isHospitalSupport === "function" ? isHospitalSupport(i.engin, i) : false;
+    const elig = typeof isHospitalEligible === "function" ? isHospitalEligible(i) : false;
+    return sup && elig && String(i.statut || "").toLowerCase().includes("hop");
+  });
 
-  const sessionsMonth = (db.verifSessions || []).filter(s => {
+  const sessionsMonth = (safeDb.verifSessions || []).filter(s => {
     if (s.deleted) return false;
     const t = toMs(s.updatedAt || s.createdAt);
     return t >= startMs && t <= endMs;
@@ -180,26 +197,27 @@ function renderBilanPreview() {
   const r = buildMonthlyReport(ym);
   const now = new Date();
   const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const queueLen = Array.isArray(pendingQueue) ? pendingQueue.length : 0;
   const reasons = [];
   if (!isAdmin || !adminToken) reasons.push("Session Admin requise");
-  if (pendingQueue.length > 0) reasons.push(`${pendingQueue.length} envoi(s) en attente`);
+  if (queueLen > 0) reasons.push(`${queueLen} envoi(s) en attente`);
   if (ym >= currentYm) reasons.push("Mois en cours ou futur");
 
   const statusHtml = reasons.length
-    ? `<span class="badge badge-warn">Purge bloquée : ${escapeHtml(reasons.join(" • "))}</span>`
+    ? `<span class="badge badge-warn">Purge bloquée : ${bilanEscape(reasons.join(" • "))}</span>`
     : `<span class="badge badge-ok">Purge prête (export JSON auto)</span>`;
 
   wrap.innerHTML = `
     <div class="item-row">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <strong>Aperçu ${escapeHtml(r.month)}</strong>
+        <strong>Aperçu ${bilanEscape(r.month)}</strong>
         ${statusHtml}
       </div>
       <div class="item-meta" style="margin-top:6px;">
         Taux : <strong>${r.rate}%</strong> (${r.totalDoneCapped} / ${r.totalExpected}) •
         Vérifs brutes : <strong>${r.totalChecksRaw}</strong> •
         Anomalies : <strong>${r.createdAnomCount}</strong> signalées / <strong>${r.closedAnomCount}</strong> réglées •
-        Délai moyen : <strong>${escapeHtml(r.avgResolutionLabel)}</strong> •
+        Délai moyen : <strong>${bilanEscape(r.avgResolutionLabel)}</strong> •
         Récurrents : <strong>${r.recurrentItems.length}</strong>
       </div>
     </div>
@@ -217,7 +235,7 @@ function printMonthlyReport(ym) {
   const enginRows = r.byEngin.map(e => {
     const pct = e.expected > 0 ? Math.round((e.doneCapped / e.expected) * 100) : 100;
     return `<tr>
-      <td><strong>${escapeHtml(e.engin)}</strong></td>
+      <td><strong>${bilanEscape(e.engin)}</strong></td>
       <td>${e.doneCapped} / ${e.expected} (${pct}%)</td>
       <td>${e.doneRaw}</td>
       <td>${e.openAnom}</td>
@@ -227,11 +245,11 @@ function printMonthlyReport(ym) {
 
   const recurRows = r.recurrentItems.length
     ? r.recurrentItems.map(i => `<tr>
-        <td>${escapeHtml(i.engin)} — ${escapeHtml(i.zone)}</td>
-        <td><strong>${escapeHtml(i.name)}</strong></td>
+        <td>${bilanEscape(i.engin)} — ${bilanEscape(i.zone)}</td>
+        <td><strong>${bilanEscape(i.name)}</strong></td>
         <td>${i.countMonth}</td>
         <td>${i.count6m}</td>
-        <td>${escapeHtml(i.lastReason || "—")}</td>
+        <td>${bilanEscape(i.lastReason || "—")}</td>
       </tr>`).join("")
     : `<tr><td colspan="5" style="color:#64748b;text-align:center;">Aucun matériel récurrent sur la période.</td></tr>`;
 
@@ -239,7 +257,7 @@ function printMonthlyReport(ym) {
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <title>Bilan mensuel ${escapeHtml(r.month)} — Nouvion-sur-Meuse</title>
+  <title>Bilan mensuel ${bilanEscape(r.month)} — Nouvion-sur-Meuse</title>
   <style>
     body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; }
     h1 { margin: 0; font-size: 18px; }
@@ -258,8 +276,8 @@ function printMonthlyReport(ym) {
 <body>
   <div style="display:flex;justify-content:space-between;align-items:center;">
     <div>
-      <h1>Sapeurs-Pompiers Nouvion-sur-Meuse — Bilan mensuel (${escapeHtml(r.month)})</h1>
-      <div class="sub">Édité le ${escapeHtml(new Date(r.generatedAt).toLocaleString("fr-FR"))}</div>
+      <h1>Sapeurs-Pompiers Nouvion-sur-Meuse — Bilan mensuel (${bilanEscape(r.month)})</h1>
+      <div class="sub">Édité le ${bilanEscape(new Date(r.generatedAt).toLocaleString("fr-FR"))}</div>
     </div>
     <button type="button" onclick="window.print()" style="padding:8px 14px;cursor:pointer;">🖨️ Imprimer / PDF</button>
   </div>
@@ -268,7 +286,7 @@ function printMonthlyReport(ym) {
     <div class="kpi"><strong style="color:${rateColor}">${r.rate}%</strong><span>Réalisation (${r.totalDoneCapped} / ${r.totalExpected})</span></div>
     <div class="kpi"><strong>${r.totalChecksRaw}</strong><span>Vérifs brutes saisies</span></div>
     <div class="kpi"><strong>${r.createdAnomCount} / ${r.closedAnomCount}</strong><span>Anomalies signalées / réglées</span></div>
-    <div class="kpi"><strong>${escapeHtml(r.avgResolutionLabel)}</strong><span>Délai moyen de clôture</span></div>
+    <div class="kpi"><strong>${bilanEscape(r.avgResolutionLabel)}</strong><span>Délai moyen de clôture</span></div>
   </div>
 
   <h2>État par engin</h2>
@@ -284,7 +302,7 @@ function printMonthlyReport(ym) {
   </table>
 
   <h2>Suivi Pharmacie / Hôpital (VSAV &amp; IUPS)</h2>
-  <p style="font-size:12px;">Matériels actuellement marqués « Hôpital » : <strong>${r.hospitalItems.length}</strong>${r.hospitalItems.length ? " — " + r.hospitalItems.map(i => escapeHtml(i.name)).join(", ") : ""}</p>
+  <p style="font-size:12px;">Matériels actuellement marqués « Hôpital » : <strong>${r.hospitalItems.length}</strong>${r.hospitalItems.length ? " — " + r.hospitalItems.map(i => bilanEscape(i.name)).join(", ") : ""}</p>
 </body>
 </html>`);
   win.document.close();
