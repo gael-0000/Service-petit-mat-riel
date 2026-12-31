@@ -1,4 +1,4 @@
-/* Nouvion-sur-Meuse — Thème confort & hiérarchie d'onglets */
+/* Nouvion-sur-Meuse — Thème confort & hiérarchie d'onglets (2 couleurs : basique + action) */
 
 :root {
   --primary: #0284c7;
@@ -25,16 +25,6 @@
   --bad-bg: #fee2e2;
   --blue: #0369a1;
   --blue-bg: #e0f2fe;
-  --violet: #6d28d9;
-  --violet-bg: #ede9fe;
-  --cyan: #0e7490;
-  --cyan-bg: rgba(6, 182, 212, 0.14);
-  --orange: #c2410c;
-  --orange-bg: rgba(249, 115, 22, 0.14);
-  --pink: #be185d;
-  --pink-bg: rgba(236, 72, 153, 0.14);
-  --teal: #0f766e;
-  --teal-bg: rgba(20, 184, 166, 0.14);
   --slate: #334155;
   --slate-bg: #e2e8f0;
   --engin-bg: var(--bg);
@@ -65,16 +55,6 @@ body[data-theme="dark"] {
   --bad-bg: rgba(239, 68, 68, 0.18);
   --blue: #7dd3fc;
   --blue-bg: rgba(14, 165, 233, 0.18);
-  --violet: #c4b5fd;
-  --violet-bg: rgba(139, 92, 246, 0.18);
-  --cyan: #67e8f9;
-  --cyan-bg: rgba(6, 182, 212, 0.18);
-  --orange: #fdba74;
-  --orange-bg: rgba(249, 115, 22, 0.18);
-  --pink: #f9a8d4;
-  --pink-bg: rgba(236, 72, 153, 0.18);
-  --teal: #5eead4;
-  --teal-bg: rgba(20, 184, 166, 0.18);
   --slate: #cbd5e1;
   --slate-bg: rgba(148, 163, 184, 0.16);
 }
@@ -282,7 +262,7 @@ input:focus, select:focus, textarea:focus {
 }
 textarea { min-height: 74px; resize: vertical; }
 
-/* Onglets Admin — couleurs dédiées + défilement horizontal */
+/* Onglets Admin — 2 couleurs (basique bleu / action alerte) + défilement horizontal */
 .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
@@ -293,28 +273,50 @@ textarea { min-height: 74px; resize: vertical; }
 }
 .chip:hover { transform: translateY(-1px); }
 
-.chip[data-tab="dash"]   { border-color: #7dd3fc; color: var(--blue);         background: var(--blue-bg); }
-.chip[data-tab="inv"]    { border-color: #93c5fd; color: var(--primary-dark); background: var(--surface-tint); }
-.chip[data-tab="anom"]   { border-color: #fca5a5; color: var(--bad);          background: var(--bad-bg); }
-.chip[data-tab="inter"]  { border-color: #fcd34d; color: var(--warn);         background: var(--warn-bg); }
-.chip[data-tab="suivi"]  { border-color: #86efac; color: var(--ok);           background: var(--ok-bg); }
-.chip[data-tab="hist"]   { border-color: #c4b5fd; color: var(--violet);       background: var(--violet-bg); }
-.chip[data-tab="engins"] { border-color: #67e8f9; color: var(--cyan);         background: var(--cyan-bg); }
-.chip[data-tab="ordre"]  { border-color: #fdba74; color: var(--orange);       background: var(--orange-bg); }
-.chip[data-tab="lots"]   { border-color: #f9a8d4; color: var(--pink);         background: var(--pink-bg); }
-.chip[data-tab="save"]   { border-color: #5eead4; color: var(--teal);         background: var(--teal-bg); }
+/* Couleur 1 : basique (consultation / paramétrage) */
+.chip[data-tab="dash"],
+.chip[data-tab="inv"],
+.chip[data-tab="hist"],
+.chip[data-tab="engins"],
+.chip[data-tab="ordre"],
+.chip[data-tab="lots"],
+.chip[data-tab="save"] {
+  border-color: #7dd3fc;
+  color: var(--blue);
+  background: var(--blue-bg);
+}
 
-.chip.active { color: #fff !important; border-color: transparent !important; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18); }
-.chip[data-tab="dash"].active   { background: var(--primary-dark) !important; }
-.chip[data-tab="inv"].active    { background: #0369a1 !important; }
-.chip[data-tab="anom"].active   { background: #b91c1c !important; }
-.chip[data-tab="inter"].active  { background: #b45309 !important; }
-.chip[data-tab="suivi"].active  { background: #15803d !important; }
-.chip[data-tab="hist"].active   { background: #6d28d9 !important; }
-.chip[data-tab="engins"].active { background: #0e7490 !important; }
-.chip[data-tab="ordre"].active  { background: #c2410c !important; }
-.chip[data-tab="lots"].active   { background: #be185d !important; }
-.chip[data-tab="save"].active   { background: #0f766e !important; }
+/* Couleur 2 : action à faire / suivi / bilan */
+.chip[data-tab="anom"],
+.chip[data-tab="inter"],
+.chip[data-tab="suivi"],
+.chip[data-tab="bilan"] {
+  border-color: #fcd34d;
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+
+/* États actifs */
+.chip.active {
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+}
+.chip[data-tab="dash"].active,
+.chip[data-tab="inv"].active,
+.chip[data-tab="hist"].active,
+.chip[data-tab="engins"].active,
+.chip[data-tab="ordre"].active,
+.chip[data-tab="lots"].active,
+.chip[data-tab="save"].active {
+  background: var(--primary-dark) !important;
+}
+.chip[data-tab="anom"].active,
+.chip[data-tab="inter"].active,
+.chip[data-tab="suivi"].active,
+.chip[data-tab="bilan"].active {
+  background: #b45309 !important;
+}
 
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.01em; }
 .badge-ok { background: var(--ok-bg); color: var(--ok); }
@@ -344,35 +346,4 @@ textarea { min-height: 74px; resize: vertical; }
   background: var(--warn-bg); border: 1px solid rgba(146, 64, 14, 0.25); color: var(--text); font-size: 0.8rem;
 }
 
-.anom-followup { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
-.anom-status-btn.is-selected { outline: 3px solid var(--accent); outline-offset: 1px; }
-.vehicule-card { border-left: 5px solid var(--primary); margin-bottom: 12px; }
-.hospital-card { border-left: 5px solid var(--blue); margin-bottom: 12px; }
-
-/* Modales & toast */
-.modal {
-  position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px;
-}
-.modal.hidden { display: none !important; }
-.modal-card {
-  background: var(--card); color: var(--text); border-radius: 18px; max-width: 92vw; max-height: 90vh; width: 560px;
-  overflow: hidden; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.38); display: flex; flex-direction: column;
-  animation: modalPop 0.16s ease-out;
-}
-@keyframes modalPop {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.modal-head, .modal-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--surface-tint); }
-.modal-head { border-bottom: 1px solid var(--border); }
-.modal-foot { border-top: 1px solid var(--border); justify-content: flex-end; gap: 8px; }
-.modal-body { padding: 16px; overflow-y: auto; }
-#photoModalImg { width: 100%; max-height: 70vh; object-fit: contain; background: #0f172a; }
-
-.toast {
-  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-  background: #0f172a; color: #fff; border: 1px solid rgba(255, 255, 255, 0.16);
-  padding: 10px 18px; border-radius: 999px; font-size: 0.86rem; font-weight: 700;
-  z-index: 10000; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
-}
+.anom-followup { margin-top: 8px; padding-top: 8px; border-top
