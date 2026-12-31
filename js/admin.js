@@ -41,7 +41,7 @@ async function unlockAdmin() {
 function switchAdminTab(tab) {
   renderAnomalyAlertBanner();
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
-  ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "save"].forEach(t => {
+  ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "bilan", "save"].forEach(t => {
     document.getElementById("admin" + t.charAt(0).toUpperCase() + t.slice(1))?.classList.toggle("hidden", t !== tab);
   });
   if (tab === "dash") renderAdminDash();
@@ -53,6 +53,7 @@ function switchAdminTab(tab) {
   if (tab === "engins") renderAdminEngins();
   if (tab === "ordre") renderAdminSectionOrder();
   if (tab === "lots") { populateAdminEnginSelects(); renderAdminLots(); }
+  if (tab === "bilan" && typeof initBilanTab === "function") initBilanTab();
 }
 
 // Vérifie si une session a une progression réelle (évite d'afficher les en_cours vides)
@@ -728,56 +729,54 @@ async function updatePin() {
   else toast(res.error || "Erreur PIN");
 }
 
-// --- 5. Exports & import JSON ---
-function downloadFile(filename, content, type) {
+// --- 5. Exports & imports ---
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([content], { type }));
-  a.download = filename;
+  a.href = URL.createObjectURL(blob);
+  a.download = `caserne_nouvion_backup_${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
 }
 
 function exportCSV() {
-  const rows = [
-    ["Engin", "Type", "Sac", "Sous-partie", "Zone", "Matériel", "Statut", "Dernière vérif"],
-    ...(db.items || [])
-      .filter(i => !i.deleted)
-      .map(i => [
-        i.engin || "",
-        i.emplacementType || "",
-        i.sac || "",
-        i.sousPartie || "",
-        i.zone || "",
-        i.name || "",
-        i.statut || "Présent",
-        formatDate(i.lastCheck)
-      ])
-  ];
-  const csv = rows
-    .map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";"))
-    .join("\n");
-  downloadFile(
-    `inventaire_v3_${new Date().toISOString().slice(0, 10)}.csv`,
-    "\uFEFF" + csv,
-    "text/csv;charset=utf-8;"
-  );
-  toast("Export CSV téléchargé");
+  const rows = [["Engin", "Zone", "Sac", "Sous-partie", "Matériel", "Type", "Fréquence", "Statut", "Dernière vérif"]];
+  (db.items || []).filter(i => !i.deleted).forEach(i => {
+    rows.push([
+      i.engin || "",
+      i.zone || "",
+      i.sac || "",
+      i.sousPartie || "",
+      i.name || "",
+      i.type || "",
+      i.freq || "",
+      i.statut || "Présent",
+      i.lastCheck || ""
+    ]);
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `inventaire_nouvion_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
 }
 
-async function importJSON(event) {
-  const input = event?.target;
-  const file = input?.files?.[0];
+function importJSON(event) {
+  const file = event?.target?.files?.[0];
   if (!file) return;
-  try {
-    const raw = await file.text();
-    const parsed = JSON.parse(raw);
-    db = migrateDB(parsed);
-    saveDB(true);
-    renderAnomalyAlertBanner();
-    switchAdminTab("dash");
-    toast("Import JSON effectué");
-  } catch {
-    toast("Fichier JSON invalide");
-  } finally {
-    if (input) input.value = "";
-  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || "{}"));
+      if (!parsed || typeof parsed !== "object") { toast("Fichier JSON invalide"); return; }
+      if (!confirm("Remplacer la base locale par cet import JSON ?")) return;
+      db = migrateDB(parsed);
+      saveDB(false);
+      toast("Import JSON réussi");
+      switchAdminTab("dash");
+    } catch {
+      toast("Erreur de lecture JSON");
+    }
+  };
+  reader.readAsText(file);
 }
