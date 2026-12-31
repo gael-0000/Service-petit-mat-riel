@@ -131,4 +131,47 @@ function migrateDB(raw) {
         const deletedAt = a.deletedAt || null;
         const updates = Array.isArray(a.updates) ? a.updates : [];
         const lastUpdate = updates.length ? updates[updates.length - 1]?.date : null;
-        const status = a.status ||
+        const status = a.status || "À faire";
+        const resolvedAt = a.resolvedAt || (status === "Géré" ? (a.updatedAt || lastUpdate || a.date || null) : null);
+        const updatedAt = a.updatedAt || deletedAt || resolvedAt || lastUpdate || a.date || null;
+        return {
+          ...a,
+          status,
+          updates,
+          deleted,
+          deletedAt,
+          updatedAt,
+          resolvedAt
+        };
+      })
+    : [];
+
+  const verifSessions = Array.isArray(src.verifSessions)
+    ? src.verifSessions.map(s => ({
+        ...s,
+        deleted: parseBoolConfig_(s.deleted, false),
+        deletedAt: s.deletedAt || null,
+        updatedAt: s.updatedAt || s.deletedAt || s.startedAt || s.createdAt || null
+      }))
+    : [];
+
+  const sectionOrder =
+    src.sectionOrder && typeof src.sectionOrder === "object" && !Array.isArray(src.sectionOrder)
+      ? Object.fromEntries(
+          Object.entries(src.sectionOrder).map(([k, v]) => [k, Array.isArray(v) ? v.map(String) : []])
+        )
+      : {};
+
+  return { engins, lots, items, checks, anomalies, verifSessions, sectionOrder };
+}
+
+window.addEventListener("error", (e) => {
+  console.error("[BUG]", e.message, e.filename, e.lineno);
+  const logs = JSON.parse(localStorage.getItem("pm_error_log") || "[]");
+  logs.unshift({ at: new Date().toISOString(), msg: e.message, file: e.filename, line: e.lineno });
+  localStorage.setItem("pm_error_log", JSON.stringify(logs.slice(0, 20)));
+});
+
+window.addEventListener("unhandledrejection", (e) => {
+  console.error("[PROMESSE]", e.reason);
+});
