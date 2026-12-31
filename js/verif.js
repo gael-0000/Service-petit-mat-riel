@@ -7,6 +7,7 @@ let activeSession = null;
 let inactivityTimer = null;
 let presenceTimer = null;
 let isVerifSubmitting = false;
+let showValidatedSections = false;
 
 document.addEventListener("DOMContentLoaded", () => {
   updateSyncBadge();
@@ -254,6 +255,7 @@ function startPresenceHeartbeat(engin) {
 
 function openVerifForEngin(engin, sessionId = null) {
   activeEngin = engin;
+  showValidatedSections = false;
   activeSession = getOrCreateSession(engin, sessionId);
   activeSession.lockedBy = getClientId();
   activeSession.lockedAt = new Date().toISOString();
@@ -273,6 +275,7 @@ function resetVerifUiState({ clearQuery = false } = {}) {
   clearInterval(presenceTimer);
   activeEngin = "";
   activeSession = null;
+  showValidatedSections = false;
   applyEnginTheme("");
 
   const content = document.getElementById("verifContent");
@@ -345,6 +348,7 @@ function captureDraftsToSession() {
       activeSession.lastAgent = val;
       saveLastAgent(val);
       if (!activeSession.startedBy) activeSession.startedBy = val;
+      if (!Array.isArray(activeSession.contributors)) activeSession.contributors = [];
       if (!activeSession.contributors.includes(val)) activeSession.contributors.push(val);
     }
   }
@@ -373,6 +377,28 @@ function captureDraftsToSession() {
     };
   });
   activeSession.updatedAt = new Date().toISOString();
+}
+
+function requireAgentName() {
+  captureDraftsToSession();
+  const input = document.getElementById("verifAgent");
+  const agent = (input?.value || activeSession?.lastAgent || "").trim();
+  if (!agent) {
+    toast("Saisis le nom de l'agent avant de valider.");
+    input?.focus();
+    return "";
+  }
+  saveLastAgent(agent);
+  activeSession.lastAgent = agent;
+  if (!activeSession.startedBy) activeSession.startedBy = agent;
+  if (!Array.isArray(activeSession.contributors)) activeSession.contributors = [];
+  if (!activeSession.contributors.includes(agent)) activeSession.contributors.push(agent);
+  return agent;
+}
+
+function toggleValidatedSections() {
+  showValidatedSections = !showValidatedSections;
+  renderVerifSession();
 }
 
 function renderVehicleDraftHtml(engin) {
@@ -415,6 +441,10 @@ function renderVerifSession() {
   const pct = sections.length ? Math.round((doneCount / sections.length) * 100) : 0;
   const allDone = doneCount === sections.length;
 
+  const visibleSections = showValidatedSections
+    ? sections
+    : sections.filter(s => !activeSession.validatedSections?.[s.id]);
+
   const isInter = activeSession.status === "inter_interrompue";
   const otherContributors = (activeSession.contributors || []).filter(c => c && c !== activeSession.lastAgent);
 
@@ -426,106 +456,108 @@ function renderVerifSession() {
     </div>
   ` : "";
 
-  const sectionsHtml = sections.map(sec => {
-    const lockInfo = activeSession.validatedSections?.[sec.id];
-    const isLocked = Boolean(lockInfo);
-    const bodyHtml = sec.kind === "vehicle"
-      ? renderVehicleDraftHtml(activeEngin)
-      : sec.groups.map((grp, gIdx) => {
-          const rows = grp.items.map(item => {
-            const safeId = escapeHtml(item.id);
-            const draft = activeSession.itemDrafts[item.id] || {};
-            const status = draft.status || "OK";
-            const openAnom = getOpenAnomalyForItem(item.id);
-            const photoUrl = normalizePhotoUrl(item.photo);
-            const showPressure = isAriItem(item);
-            const showQty = item.type === "quantite";
+  const sectionsHtml = visibleSections.length
+    ? visibleSections.map(sec => {
+        const lockInfo = activeSession.validatedSections?.[sec.id];
+        const isLocked = Boolean(lockInfo);
+        const bodyHtml = sec.kind === "vehicle"
+          ? renderVehicleDraftHtml(activeEngin)
+          : sec.groups.map((grp, gIdx) => {
+              const rows = grp.items.map(item => {
+                const safeId = escapeHtml(item.id);
+                const draft = activeSession.itemDrafts[item.id] || {};
+                const status = draft.status || "OK";
+                const openAnom = getOpenAnomalyForItem(item.id);
+                const photoUrl = normalizePhotoUrl(item.photo);
+                const showPressure = isAriItem(item);
+                const showQty = item.type === "quantite";
 
-            const anomBadge = openAnom
-              ? `<span class="badge badge-warn" title="Anomalie en cours de traitement par le service">* En cours</span>`
-              : "";
-            const anomNote = openAnom
-              ? `<div class="anom-open-note"><strong>* Anomalie en cours de traitement par le service</strong> — ${escapeHtml(openAnom.comment)} (${formatDate(openAnom.date)})${openAnom.closeRequested ? ` • <em>Clôture demandée</em>` : ""}</div>`
-              : "";
+                const anomBadge = openAnom
+                  ? `<span class="badge badge-warn" title="Anomalie en cours de traitement par le service">* En cours</span>`
+                  : "";
+                const anomNote = openAnom
+                  ? `<div class="anom-open-note"><strong>* Anomalie en cours de traitement par le service</strong> — ${escapeHtml(openAnom.comment)} (${formatDate(openAnom.date)})${openAnom.closeRequested ? ` • <em>Clôture demandée</em>` : ""}</div>`
+                  : "";
 
-            return `
-              <div class="item-row ${openAnom ? "has-open-anom" : ""}" data-item-draft="${safeId}">
-                <div class="item-head">
-                  <div>
-                    <strong>${escapeHtml(item.name)}</strong> ${anomBadge}
-                    <div class="item-meta">${escapeHtml(item.freq)} • Dernière vérif : ${formatDate(item.lastCheck)}${showQty ? ` • Attendu : ${Number(item.expectedQty) || 1}` : ""}</div>
+                return `
+                  <div class="item-row ${openAnom ? "has-open-anom" : ""}" data-item-draft="${safeId}">
+                    <div class="item-head">
+                      <div>
+                        <strong>${escapeHtml(item.name)}</strong> ${anomBadge}
+                        <div class="item-meta">${escapeHtml(item.freq)} • Dernière vérif : ${formatDate(item.lastCheck)}${showQty ? ` • Attendu : ${Number(item.expectedQty) || 1}` : ""}</div>
+                      </div>
+                      ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" class="item-photo" alt="${escapeHtml(item.name)}" data-photo-src="${escapeHtml(item.photo)}" data-photo-title="${escapeHtml(item.name)}">` : ""}
+                    </div>
+                    ${anomNote}
+                    <div class="grid-2">
+                      <div>
+                        <label for="res_${safeId}">État</label>
+                        <select id="res_${safeId}" ${isLocked ? "disabled" : ""} onchange="onItemStatusChange('${safeId}')">
+                          <option value="OK" ${status === "OK" ? "selected" : ""}>OK</option>
+                          <option value="Anomalie" ${status === "Anomalie" ? "selected" : ""}>Anomalie / Absent</option>
+                        </select>
+                      </div>
+                      ${showPressure ? `<div><label for="bar_${safeId}">Pression (bars)</label><input type="number" id="bar_${safeId}" min="0" max="400" ${isLocked ? "disabled" : ""} value="${escapeHtml(draft.pressure ?? "")}"></div>` : ""}
+                      ${showQty ? `<div><label for="qty_${safeId}">Quantité</label><input type="number" id="qty_${safeId}" min="0" ${isLocked ? "disabled" : ""} value="${escapeHtml(draft.qty ?? (Number(item.expectedQty) || 1))}"></div>` : ""}
+                    </div>
+                    <div id="anomBox_${safeId}" class="${status === "Anomalie" ? "" : "hidden"}">
+                      ${openAnom ? `
+                        <label for="anomMode_${safeId}">Suivi de l'anomalie ouverte</label>
+                        <select id="anomMode_${safeId}" ${isLocked ? "disabled" : ""}>
+                          <option value="update" ${draft.anomMode === "update" ? "selected" : ""}>Constat identique / mise à jour</option>
+                          <option value="worsened" ${draft.anomMode === "worsened" ? "selected" : ""}>Aggravation constatée</option>
+                          <option value="resolved" ${draft.anomMode === "resolved" ? "selected" : ""}>Résolu (demander clôture admin)</option>
+                        </select>
+                      ` : `<input type="hidden" id="anomMode_${safeId}" value="new">`}
+                      <label for="com_${safeId}">Motif / constat actuel</label>
+                      <textarea id="com_${safeId}" ${isLocked ? "disabled" : ""} placeholder="Défaut, manque, évolution...">${escapeHtml(draft.comment || "")}</textarea>
+                      ${!isLocked ? `<label for="pho_${safeId}">Photo (optionnel)</label><input type="file" id="pho_${safeId}" accept="image/*" capture="environment">` : ""}
+                    </div>
                   </div>
-                  ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" class="item-photo" alt="${escapeHtml(item.name)}" data-photo-src="${escapeHtml(item.photo)}" data-photo-title="${escapeHtml(item.name)}">` : ""}
-                </div>
-                ${anomNote}
-                <div class="grid-2">
-                  <div>
-                    <label for="res_${safeId}">État</label>
-                    <select id="res_${safeId}" ${isLocked ? "disabled" : ""} onchange="onItemStatusChange('${safeId}')">
-                      <option value="OK" ${status === "OK" ? "selected" : ""}>OK</option>
-                      <option value="Anomalie" ${status === "Anomalie" ? "selected" : ""}>Anomalie / Absent</option>
-                    </select>
+                `;
+              }).join("");
+
+              if (!grp.label) return rows;
+
+              const okCount = grp.items.filter(it => (activeSession.itemDrafts[it.id]?.status || "OK") === "OK").length;
+              return `
+                <details class="card verif-subvolet" style="margin:8px 0;border-left:3px solid var(--engin-color, #2563eb);">
+                  <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <strong>${escapeHtml(grp.label)}</strong>
+                    <span class="badge badge-blue">${okCount}/${grp.items.length} OK</span>
+                  </summary>
+                  <div style="margin-top:10px;">
+                    ${rows}
+                    ${!isLocked ? `
+                      <div class="row-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="markSubgroupAllOk('${sec.id}', ${gIdx})">Tout OK (${escapeHtml(grp.label)})</button>
+                      </div>
+                    ` : ""}
                   </div>
-                  ${showPressure ? `<div><label for="bar_${safeId}">Pression (bars)</label><input type="number" id="bar_${safeId}" min="0" max="400" ${isLocked ? "disabled" : ""} value="${escapeHtml(draft.pressure ?? "")}"></div>` : ""}
-                  ${showQty ? `<div><label for="qty_${safeId}">Quantité</label><input type="number" id="qty_${safeId}" min="0" ${isLocked ? "disabled" : ""} value="${escapeHtml(draft.qty ?? (Number(item.expectedQty) || 1))}"></div>` : ""}
-                </div>
-                <div id="anomBox_${safeId}" class="${status === "Anomalie" ? "" : "hidden"}">
-                  ${openAnom ? `
-                    <label for="anomMode_${safeId}">Suivi de l'anomalie ouverte</label>
-                    <select id="anomMode_${safeId}" ${isLocked ? "disabled" : ""}>
-                      <option value="update" ${draft.anomMode === "update" ? "selected" : ""}>Constat identique / mise à jour</option>
-                      <option value="worsened" ${draft.anomMode === "worsened" ? "selected" : ""}>Aggravation constatée</option>
-                      <option value="resolved" ${draft.anomMode === "resolved" ? "selected" : ""}>Résolu (demander clôture admin)</option>
-                    </select>
-                  ` : `<input type="hidden" id="anomMode_${safeId}" value="new">`}
-                  <label for="com_${safeId}">Motif / constat actuel</label>
-                  <textarea id="com_${safeId}" ${isLocked ? "disabled" : ""} placeholder="Défaut, manque, évolution...">${escapeHtml(draft.comment || "")}</textarea>
-                  ${!isLocked ? `<label for="pho_${safeId}">Photo (optionnel)</label><input type="file" id="pho_${safeId}" accept="image/*" capture="environment">` : ""}
-                </div>
+                </details>
+              `;
+            }).join("");
+
+        return `
+          <details class="card verif-volet ${isLocked ? "is-locked" : ""}" ${!isLocked && sec.id === "sec_vehicule" ? "open" : ""}>
+            <summary>
+              <div>
+                <strong>${escapeHtml(sec.title)}</strong>
+                ${isLocked ? `<div class="item-meta">🔒 Validé par ${escapeHtml(lockInfo.by)} • ${formatDate(lockInfo.at)}</div>` : ""}
               </div>
-            `;
-          }).join("");
-
-          if (!grp.label) return rows;
-
-          const okCount = grp.items.filter(it => (activeSession.itemDrafts[it.id]?.status || "OK") === "OK").length;
-          return `
-            <details class="card verif-subvolet" style="margin:8px 0;border-left:3px solid var(--engin-color, #2563eb);">
-              <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <strong>${escapeHtml(grp.label)}</strong>
-                <span class="badge badge-blue">${okCount}/${grp.items.length} OK</span>
-              </summary>
-              <div style="margin-top:10px;">
-                ${rows}
-                ${!isLocked ? `
-                  <div class="row-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="markSubgroupAllOk('${sec.id}', ${gIdx})">Tout OK (${escapeHtml(grp.label)})</button>
-                  </div>
-                ` : ""}
+              <span class="badge ${isLocked ? "badge-ok" : "badge-warn"}">${isLocked ? "Validé" : "À faire"}</span>
+            </summary>
+            <div style="margin-top:12px;">
+              ${bodyHtml}
+              <div class="row-actions">
+                ${!isLocked && sec.kind === "items" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="markSectionAllOk('${sec.id}')">Tout OK</button>` : ""}
+                ${!isLocked ? `<button type="button" class="btn btn-ok btn-sm" onclick="validateSection('${sec.id}')">Confirmer ce volet</button>` : `<span class="muted">Volet verrouillé (non modifiable par un autre agent)</span>`}
               </div>
-            </details>
-          `;
-        }).join("");
-
-    return `
-      <details class="card verif-volet ${isLocked ? "is-locked" : ""}" ${!isLocked && sec.id === "sec_vehicule" ? "open" : ""}>
-        <summary>
-          <div>
-            <strong>${escapeHtml(sec.title)}</strong>
-            ${isLocked ? `<div class="item-meta">🔒 Validé par ${escapeHtml(lockInfo.by)} • ${formatDate(lockInfo.at)}</div>` : ""}
-          </div>
-          <span class="badge ${isLocked ? "badge-ok" : "badge-warn"}">${isLocked ? "Validé" : "À faire"}</span>
-        </summary>
-        <div style="margin-top:12px;">
-          ${bodyHtml}
-          <div class="row-actions">
-            ${!isLocked && sec.kind === "items" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="markSectionAllOk('${sec.id}')">Tout OK</button>` : ""}
-            ${!isLocked ? `<button type="button" class="btn btn-ok btn-sm" onclick="validateSection('${sec.id}')">Confirmer ce volet</button>` : `<span class="muted">Volet verrouillé (non modifiable par un autre agent)</span>`}
-          </div>
-        </div>
-      </details>
-    `;
-  }).join("");
+            </div>
+          </details>
+        `;
+      }).join("")
+    : `<div class="card empty-state"><strong>Tous les volets sont validés</strong><div class="muted" style="margin-top:4px;">Tu peux confirmer la vérification complète ci-dessous.</div></div>`;
 
   const currentAgentValue = activeSession.lastAgent || getLastAgent() || "";
 
@@ -536,6 +568,13 @@ function renderVerifSession() {
         <span class="badge ${allDone ? "badge-ok" : "badge-blue"}">${doneCount} / ${sections.length} volets (${pct}%)</span>
       </div>
       <div class="verif-progress-bar"><div class="verif-progress-fill" style="width:${pct}%;"></div></div>
+      ${doneCount > 0 ? `
+        <div class="row" style="margin-top:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleValidatedSections()">
+            ${showValidatedSections ? "Masquer les volets validés" : `Afficher les volets validés (${doneCount})`}
+          </button>
+        </div>
+      ` : ""}
       <label for="verifAgent">${otherContributors.length ? "Agent qui reprend / vérifie" : "Agent / Vérificateur"}</label>
       <input id="verifAgent" type="text" value="${escapeHtml(currentAgentValue)}" placeholder="Ex : Dupont" onchange="captureDraftsToSession()">
     </div>
@@ -617,8 +656,9 @@ function requestAnomalyClosure(openAnom, agent, now, note) {
 
 async function validateSection(sectionId) {
   if (isVerifSubmitting || !activeSession) return;
-  captureDraftsToSession();
-  const agent = (activeSession.lastAgent || "Non précisé").trim();
+  const agent = requireAgentName();
+  if (!agent) return;
+
   const sections = buildSectionsForEngin(activeEngin);
   const sec = sections.find(s => s.id === sectionId);
   if (!sec) return;
@@ -728,6 +768,9 @@ function confirmInterDeparture() {
 
 function confirmFullVerification() {
   if (!activeSession || isVerifSubmitting) return;
+  const agent = requireAgentName();
+  if (!agent) return;
+
   const sections = buildSectionsForEngin(activeEngin);
   const allDone = sections.every(s => Boolean(activeSession.validatedSections?.[s.id]));
   if (!allDone) {
@@ -737,7 +780,6 @@ function confirmFullVerification() {
 
   isVerifSubmitting = true;
   try {
-    const agent = (activeSession.lastAgent || getLastAgent() || "Non précisé").trim();
     const contributors = (activeSession.contributors || []).join(", ") || agent;
     const now = new Date().toISOString();
     db.checks.unshift({
@@ -748,6 +790,11 @@ function confirmFullVerification() {
     activeSession.status = "validee";
     activeSession.validatedAt = now;
     activeSession.updatedAt = now;
+    activeSession.deleted = true;
+    activeSession.deletedAt = now;
+    activeSession.validatedSections = {};
+    activeSession.itemDrafts = {};
+    activeSession.vehicleDraft = null;
     saveDB(true);
     toast(`Vérification complète de ${activeEngin} confirmée`);
     resetVerifUiState({ clearQuery: true });
