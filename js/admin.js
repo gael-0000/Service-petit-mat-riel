@@ -616,7 +616,6 @@ function renderAdminSectionOrder() {
     </div>
   `).join("") : `<div class="empty-state"><strong>Aucun volet matériel</strong></div>`;
 }
-
 function populateAdminLotSelects() {
   const sel = document.getElementById("addLot");
   if (!sel) return;
@@ -626,6 +625,7 @@ function populateAdminLotSelects() {
 }
 
 function addLot() {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const nom = (document.getElementById("newLotName")?.value || "").trim();
   if (!nom) return;
   db.lots.push({
@@ -642,6 +642,7 @@ function addLot() {
 }
 
 function toggleLotActif(lotId) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const lot = db.lots.find(l => l.id === lotId);
   if (!lot) return;
   lot.actif = !isEnginActif(lot.actif);
@@ -665,6 +666,7 @@ function renderAdminLots() {
 }
 
 function addEngin() {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const input = document.getElementById("newEnginName");
   const nom = (input?.value || "").trim();
   if (!nom) return;
@@ -677,6 +679,7 @@ function addEngin() {
 }
 
 function toggleEnginActif(id) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const e = db.engins.find(x => x.id === id);
   if (!e) return;
   e.actif = !isEnginActif(e.actif);
@@ -685,6 +688,7 @@ function toggleEnginActif(id) {
 }
 
 function deleteEngin(id) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const e = db.engins.find(x => x.id === id);
   if (!e || !confirm(`Supprimer "${e.nom}" ?`)) return;
   if (typeof releaseColorForEngin === "function") releaseColorForEngin(e.nom);
@@ -723,19 +727,26 @@ function renderAdminEngins() {
 }
 
 async function updatePin() {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const input = document.getElementById("newPinInput");
   const res = await remoteUpdatePin((input?.value || "").trim());
   if (res.ok) { if (input) input.value = ""; toast("PIN mis à jour"); }
   else toast(res.error || "Erreur PIN");
 }
 
+function triggerDownload_(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // --- 5. Exports & imports ---
 function exportJSON() {
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `caserne_nouvion_backup_${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
+  triggerDownload_(blob, `caserne_nouvion_backup_${new Date().toISOString().slice(0, 10)}.json`);
 }
 
 function exportCSV() {
@@ -755,13 +766,11 @@ function exportCSV() {
   });
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
   const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `inventaire_nouvion_${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
+  triggerDownload_(blob, `inventaire_nouvion_${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
 function importJSON(event) {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
   const file = event?.target?.files?.[0];
   if (!file) return;
   const reader = new FileReader();
