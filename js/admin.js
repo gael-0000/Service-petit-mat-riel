@@ -36,7 +36,6 @@ function applyRolePermissionsUI_() {
     chip.classList.toggle("hidden", !allowedTabs.includes(tab));
   });
 
-  // Badge de rôle discret dans la barre si présent
   let roleBadge = document.getElementById("adminRoleBadge");
   if (!roleBadge) {
     const sub = document.querySelector(".header-sub");
@@ -49,7 +48,6 @@ function applyRolePermissionsUI_() {
   }
   if (roleBadge) roleBadge.textContent = ROLE_LABELS[role] || role;
 
-  // Masquer les blocs réservés Super-Admin dans Paramètres
   const isSuper = hasAdminRole_("superadmin");
   document.querySelectorAll("[data-superadmin-only]").forEach(el => {
     el.classList.toggle("hidden", !isSuper);
@@ -822,14 +820,11 @@ function renderAdminEngins() {
 }
 
 function getAdminAuthToken_() {
-  if (typeof adminToken === "string" && adminToken) return adminToken;
-  if (typeof getAdminToken === "function") return getAdminToken() || "";
-  return sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || "";
+  return typeof adminToken === "string" ? adminToken : "";
 }
 
 function getApiEndpoint_() {
-  if (typeof API_URL !== "undefined" && API_URL) return API_URL;
-  return window.APP_CONFIG?.apiUrl || "";
+  return typeof SHEET_API_URL === "string" ? SHEET_API_URL : "";
 }
 
 async function updatePin() {
@@ -840,28 +835,15 @@ async function updatePin() {
   const newPin = (input?.value || "").trim();
   if (newPin.length < 4) { toast("4 caractères minimum"); return; }
 
-  const token = getAdminAuthToken_();
-  const endpoint = getApiEndpoint_();
-  if (!token || !endpoint) {
-    toast("Session ou URL API manquante");
-    return;
-  }
+  const res = typeof remoteUpdatePin === "function"
+    ? await remoteUpdatePin(newPin, targetRole)
+    : { ok: false, error: "Fonction remoteUpdatePin absente" };
 
-  try {
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "updatePin", token, targetRole, newPin })
-    });
-    const res = await resp.json();
-    if (res?.ok) {
-      if (input) input.value = "";
-      toast(`PIN ${ROLE_LABELS[targetRole] || targetRole} mis à jour`);
-    } else {
-      toast(res?.error || "Erreur PIN");
-    }
-  } catch {
-    toast("Erreur réseau lors de la mise à jour du PIN");
+  if (res?.ok) {
+    if (input) input.value = "";
+    toast(`PIN ${ROLE_LABELS[targetRole] || targetRole} mis à jour`);
+  } else {
+    toast(res?.error || "Erreur PIN");
   }
 }
 
@@ -875,7 +857,7 @@ async function repairSheetsFromApp() {
     const resp = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "repairSheets", token })
+      body: JSON.stringify({ action: "repairSheets", token, clientId: getClientId() })
     });
     const res = await resp.json();
     if (!res?.ok) { toast(res?.error || "Échec réparation Sheets"); return; }
@@ -889,8 +871,9 @@ async function repairSheetsFromApp() {
 async function forcePushToCloud() {
   if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
   const token = getAdminAuthToken_();
-  if (!token) {
-    toast("Jeton Admin absent : reconnecte-toi avec le PIN");
+  const endpoint = getApiEndpoint_();
+  if (!token || !endpoint) {
+    toast("Session ou URL API manquante");
     return;
   }
   const ok = confirm(
@@ -898,27 +881,16 @@ async function forcePushToCloud() {
   );
   if (!ok) return;
 
-  const endpoint = getApiEndpoint_();
-  if (!endpoint) {
-    toast("URL Google Apps Script introuvable");
-    return;
-  }
-
+  const nextEpoch = new Date().toISOString();
   try {
     const resp = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
-        action: "sync",
+        ...buildSyncPayload(true),
         token,
-        forceReplace: true,
-        items: db.items || [],
-        anomalies: db.anomalies || [],
-        verifSessions: db.verifSessions || [],
-        checks: db.checks || [],
-        engins: db.engins || [],
-        lots: db.lots || [],
-        sectionOrder: db.sectionOrder || {}
+        syncEpoch: nextEpoch,
+        forceReplace: true
       })
     });
     const res = await resp.json();
@@ -926,6 +898,9 @@ async function forcePushToCloud() {
       toast(res?.error || "Échec de l'envoi forcé");
       return;
     }
+    pendingQueue = [];
+    saveQueue();
+    setLocalSyncEpoch(res.syncEpoch || nextEpoch);
     toast("Google Sheets remplacé par ce poste");
     if (typeof syncFromCloud === "function") await syncFromCloud(true);
   } catch {
