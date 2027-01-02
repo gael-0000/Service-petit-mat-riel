@@ -1,5 +1,5 @@
 // ==========================================================================
-// Persistance, migration, synchro Sheets, auth PIN et règles métier
+// Persistance, migration, synchro Sheets, auth PIN, logs et règles métier
 // ==========================================================================
 
 let db = loadDB();
@@ -7,10 +7,54 @@ let pendingQueue = loadQueue();
 let isAdmin = false;
 let adminToken = "";
 let remotePresence = {}; // { [engin]: { clientId, agent, updatedAt } }
+let lastSyncAt = "";
 
 const SYNC_EPOCH_KEY = (typeof STORAGE_KEY !== "undefined")
   ? `${STORAGE_KEY}_sync_epoch`
   : "caserne_nouvion_v5_sync_epoch";
+
+const ADMIN_LOGS_KEY = (typeof STORAGE_KEY !== "undefined")
+  ? `${STORAGE_KEY}_admin_logs`
+  : "caserne_nouvion_v5_admin_logs";
+
+function loadAdminLogs() {
+  try {
+    const raw = localStorage.getItem(ADMIN_LOGS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+let adminLogs = loadAdminLogs();
+
+function logAdminEvent(level, action, message, meta = null) {
+  const entry = {
+    id: typeof uid === "function" ? uid() : String(Date.now()) + Math.random().toString(36).slice(2, 6),
+    date: new Date().toISOString(),
+    level: String(level || "INFO").toUpperCase(),
+    action: String(action || "system"),
+    message: String(message || ""),
+    meta: meta || null
+  };
+  adminLogs = [entry, ...adminLogs].slice(0, 200);
+  try {
+    localStorage.setItem(ADMIN_LOGS_KEY, JSON.stringify(adminLogs));
+  } catch {}
+  return entry;
+}
+
+function getAdminLogs() {
+  return adminLogs;
+}
+
+function clearAdminLogs() {
+  adminLogs = [];
+  try {
+    localStorage.removeItem(ADMIN_LOGS_KEY);
+  } catch {}
+}
 
 // Identifiant client et état local
 function getClientId() {
@@ -163,10 +207,14 @@ async function authAdminWithPin(pin) {
     if (data && data.ok && data.token) {
       adminToken = data.token;
       isAdmin = true;
+      logAdminEvent("INFO", "verifyPin", `Connexion Admin (${data.role || "superadmin"})`);
       return { ok: true, role: data.role || "superadmin" };
     }
-    return { ok: false, error: (data && data.error) || "Code PIN incorrect." };
+    const errMsg = (data && data.error) || "Code PIN incorrect.";
+    logAdminEvent("WARN", "verifyPin", errMsg);
+    return { ok: false, error: errMsg };
   } catch {
+    logAdminEvent("ERROR", "verifyPin", "Vérification impossible hors ligne.");
     return { ok: false, error: "Vérification impossible hors ligne." };
   }
 }
@@ -188,8 +236,15 @@ async function remoteUpdatePin(newPin, targetRole = "superadmin") {
       })
     });
     const data = await res.json();
-    return data && data.ok ? { ok: true } : { ok: false, error: (data && data.error) || "Erreur PIN." };
+    if (data && data.ok) {
+      logAdminEvent("INFO", "updatePin", `PIN mis à jour pour le rôle ${targetRole}`);
+      return { ok: true };
+    }
+    const errMsg = (data && data.error) || "Erreur PIN.";
+    logAdminEvent("ERROR", "updatePin", errMsg, { targetRole });
+    return { ok: false, error: errMsg };
   } catch {
+    logAdminEvent("ERROR", "updatePin", "Impossible de joindre le serveur.", { targetRole });
     return { ok: false, error: "Impossible de joindre le serveur." };
   }
 }
@@ -238,6 +293,7 @@ async function flushQueue() {
   const remaining = [];
   for (const job of pendingQueue) {
     if (localEpoch && job.syncEpoch && job.syncEpoch !== localEpoch) {
+      logAdminEvent("WARN", "flushQueue", "Job ignoré (epoch obsolète)", { jobEpoch: job.syncEpoch, localEpoch });
       continue;
     }
     try {
@@ -280,7 +336,9 @@ async function syncFromCloud(showToast) {
         db = migratedCloud;
         setLocalSyncEpoch(cloudEpoch);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        lastSyncAt = new Date().toISOString();
         updateSyncBadge("Sheets OK");
+        logAdminEvent("INFO", "syncFromCloud", "Base réinitialisée depuis Sheets", { cloudEpoch });
         if (showToast) toast("Base réinitialisée depuis Sheets");
         return;
       }
@@ -305,12 +363,14 @@ async function syncFromCloud(showToast) {
         verifSessions: mergeArraysById(db.verifSessions, migratedCloud.verifSessions, ["updatedAt"])
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      lastSyncAt = new Date().toISOString();
       updateSyncBadge("Sheets OK");
       if (showToast) toast("Données synchronisées");
     }
   } catch (err) {
     console.error("syncFromCloud error:", err);
     updateSyncBadge("Hors ligne");
+    logAdminEvent("ERROR", "syncFromCloud", String(err?.message || err || "Erreur synchro réseau"));
     if (showToast) toast("Erreur synchro : réseau");
   }
 }
@@ -321,6 +381,7 @@ async function pushToCloud(showToast) {
   if (!navigator.onLine) {
     pendingQueue.push(payload);
     saveQueue();
+    logAdminEvent("WARN", "pushToCloud", "Hors ligne : ajout en file d'attente");
     if (showToast) toast("Hors ligne : mis en file d'attente");
     return;
   }
@@ -333,11 +394,13 @@ async function pushToCloud(showToast) {
       body: JSON.stringify(payload)
     });
     await flushQueue();
+    lastSyncAt = new Date().toISOString();
     updateSyncBadge("Sheets OK");
     if (showToast) toast("Envoyé vers Sheets");
   } catch {
     pendingQueue.push(payload);
     saveQueue();
+    logAdminEvent("ERROR", "pushToCloud", "Envoi différé (file d'attente)");
     if (showToast) toast("Envoi différé (file d'attente)");
   }
 }
@@ -364,9 +427,11 @@ async function forcePushToCloud() {
     pendingQueue = [];
     saveQueue();
     setLocalSyncEpoch(nextEpoch);
+    logAdminEvent("WARN", "forcePushToCloud", "Écrasement forcé de Google Sheets", { nextEpoch });
     toast("Envoi forcé lancé — synchro dans 4 s");
     setTimeout(() => syncFromCloud(true), 4000);
   } catch {
+    logAdminEvent("ERROR", "forcePushToCloud", "Échec de l'envoi forcé");
     toast("Échec de l'envoi forcé");
     updateSyncBadge("Erreur");
   }
