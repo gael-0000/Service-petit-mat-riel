@@ -1,5 +1,5 @@
 // ==========================================================================
-// Administration — Multi-rôles, PIN, onglets, inventaire, anomalies, lots et exports
+// Administration — Multi-rôles, PIN, modale confirmation, onglets & exports
 // ==========================================================================
 
 const ADMIN_ROLE_KEY = "caserne_admin_role";
@@ -15,6 +15,8 @@ const ROLE_LABELS = {
 };
 
 let currentAdminRole = sessionStorage.getItem(ADMIN_ROLE_KEY) || "";
+
+// Modale de confirmation personnalisée (remplace confirm() natif)
 let confirmModalResolver_ = null;
 
 function resolveConfirmModal_(accepted) {
@@ -42,7 +44,9 @@ function confirmDialog({
     return Promise.resolve(window.confirm(message));
   }
 
-  if (confirmModalResolver_) resolveConfirmModal_(false);
+  if (confirmModalResolver_) {
+    resolveConfirmModal_(false);
+  }
 
   titleEl.textContent = title;
   msgEl.textContent = message;
@@ -103,6 +107,7 @@ function applyRolePermissionsUI_() {
   });
 }
 
+// Initialisation et authentification PIN
 document.addEventListener("DOMContentLoaded", () => {
   updateSyncBadge();
   syncFromCloud(false).then(() => {
@@ -147,6 +152,7 @@ async function unlockAdmin() {
   }
 }
 
+// Navigation onglets et tableau de bord
 function switchAdminTab(tab) {
   const role = currentAdminRole || "superadmin";
   const allowed = ROLE_TABS[role] || ROLE_TABS.chef;
@@ -253,11 +259,26 @@ function renderAdminDash() {
 
   if (statsEl) {
     statsEl.innerHTML = `
-      <div class="stat-box"><strong style="color:${compColor}">${overview.globalCompliance}%</strong><span>Conformité flotte</span></div>
-      <div class="stat-box"><strong>${overview.openAnomCount}${overview.closeRequestsCount ? ` (${overview.closeRequestsCount} clôture)` : ""}</strong><span>Anomalies ouvertes</span></div>
-      <div class="stat-box"><strong>${overview.overdueCount}</strong><span>Contrôles en retard</span></div>
-      <div class="stat-box"><strong>${overview.absentCount}</strong><span>Absents / Hôpital / Atelier</span></div>
-      <div class="stat-box"><strong>${openInter}</strong><span>INTER / en cours</span></div>
+      <div class="stat-box">
+        <strong style="color:${compColor}">${overview.globalCompliance}%</strong>
+        <span>Conformité flotte</span>
+      </div>
+      <div class="stat-box">
+        <strong>${overview.openAnomCount}${overview.closeRequestsCount ? ` (${overview.closeRequestsCount} clôture)` : ""}</strong>
+        <span>Anomalies ouvertes</span>
+      </div>
+      <div class="stat-box">
+        <strong>${overview.overdueCount}</strong>
+        <span>Contrôles en retard</span>
+      </div>
+      <div class="stat-box">
+        <strong>${overview.absentCount}</strong>
+        <span>Absents / Hôpital / Atelier</span>
+      </div>
+      <div class="stat-box">
+        <strong>${openInter}</strong>
+        <span>INTER / en cours</span>
+      </div>
     `;
   }
 
@@ -304,6 +325,7 @@ function renderAdminDash() {
   }
 }
 
+// --- 2. Inventaire V3 ---
 function toggleAddEmplacementFields() {
   const type = document.getElementById("addEmplacementType")?.value || "coffre";
   const isGrouped = type === "sac" || type === "appareil";
@@ -424,6 +446,7 @@ function renderAdminInventory() {
   }).join("") : `<div class="empty-state"><strong>Aucun résultat</strong></div>`;
 }
 
+// Anomalies, suivi terrain & sessions INTER
 function setAnomStatus(id, status) {
   if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const a = db.anomalies.find(x => x.id === id);
@@ -813,6 +836,7 @@ function renderAdminHistory() {
   }).join("") : `<div class="empty-state"><strong>Aucune vérification</strong></div>`;
 }
 
+// Engins, ordre des volets, lots et sécurité PIN
 function populateAdminEnginSelects() {
   const engins = getEnginsList();
   const addSel = document.getElementById("addEngin");
@@ -906,4 +930,326 @@ function addLot() {
   });
   saveDB(true);
   renderAdminLots();
-  populateAdminLot
+  populateAdminLotSelects();
+}
+
+function toggleLotActif(lotId) {
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
+  const lot = db.lots.find(l => l.id === lotId);
+  if (!lot) return;
+  lot.actif = !isEnginActif(lot.actif);
+  saveDB(true);
+  renderAdminLots();
+}
+
+function renderAdminLots() {
+  const canEdit = hasAdminRole_("responsable");
+  const wrap = document.getElementById("adminLotsList");
+  if (!wrap) return;
+  wrap.innerHTML = db.lots.length ? db.lots.map(l => {
+    const st = getLotStatus(l);
+    return `
+      <div class="item-row">
+        <strong>${escapeHtml(l.nom)}</strong> <span class="badge ${st.cls}">${escapeHtml(st.label)}</span>
+        <div class="item-meta">${escapeHtml(l.engin || "Non affecté")} • ${escapeHtml(l.freq)}</div>
+        ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleLotActif('${escapeHtml(l.id)}')">${isEnginActif(l.actif) ? "Marquer indisponible" : "Réactiver"}</button>` : ""}
+      </div>
+    `;
+  }).join("") : `<div class="empty-state"><strong>Aucun lot</strong></div>`;
+}
+
+function addEngin() {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const input = document.getElementById("newEnginName");
+  const nom = (input?.value || "").trim();
+  if (!nom) return;
+  db.engins.push({ id: uid(), nom, actif: true, ordre: db.engins.length + 1 });
+  if (typeof assignColorForEngin === "function") assignColorForEngin(nom);
+  input.value = "";
+  saveDB(true);
+  renderAdminEngins();
+  populateAdminEnginSelects();
+}
+
+function toggleEnginActif(id) {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const e = db.engins.find(x => x.id === id);
+  if (!e) return;
+  e.actif = !isEnginActif(e.actif);
+  saveDB(true);
+  renderAdminEngins();
+}
+
+async function deleteEngin(id) {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const e = db.engins.find(x => x.id === id);
+  if (!e) return;
+  const ok = await confirmDialog({
+    title: "Supprimer un véhicule",
+    message: `Supprimer "${e.nom}" ?`,
+    confirmText: "Supprimer",
+    danger: true
+  });
+  if (!ok) return;
+
+  if (typeof releaseColorForEngin === "function") releaseColorForEngin(e.nom);
+  db.engins = db.engins.filter(x => x.id !== id);
+  saveDB(true);
+  renderAdminEngins();
+}
+
+function getEnginColorDot(nom) {
+  const palette = {
+    fptgp: "#dc2626",
+    vtu: "#16a34a",
+    vpa: "#eab308",
+    vsav: "#2563eb",
+    vl: "#7c3aed"
+  };
+  const key = String(nom || "").trim().toLowerCase();
+  const color = typeof getFixedEnginColor === "function" && getFixedEnginColor(nom)
+    ? getFixedEnginColor(nom)
+    : (palette[key] || "#64748b");
+  return `<span style="display:inline-block;width:10px;height:10px;border-radius:999px;background:${escapeHtml(color)};margin-right:8px;vertical-align:middle;"></span>`;
+}
+
+function renderAdminEngins() {
+  const canEdit = hasAdminRole_("superadmin");
+  const wrap = document.getElementById("adminEnginsList");
+  if (!wrap) return;
+  wrap.innerHTML = db.engins.map(e => `
+    <div class="engin-line">
+      <strong>${getEnginColorDot(e.nom)}${escapeHtml(e.nom)}</strong>
+      ${canEdit ? `
+        <div class="row-actions" style="margin-top:0;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEnginActif('${escapeHtml(e.id)}')">${isEnginActif(e.actif) ? "Désactiver" : "Activer"}</button>
+          <button type="button" class="btn btn-red btn-sm" onclick="deleteEngin('${escapeHtml(e.id)}')">Supprimer</button>
+        </div>
+      ` : ""}
+    </div>
+  `).join("");
+}
+
+function getAdminAuthToken_() {
+  return typeof adminToken === "string" ? adminToken : "";
+}
+
+function getApiEndpoint_() {
+  return typeof SHEET_API_URL === "string" ? SHEET_API_URL : "";
+}
+
+async function updatePin() {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const input = document.getElementById("newPinInput");
+  const roleSelect = document.getElementById("newPinRoleSelect");
+  const targetRole = roleSelect?.value || "superadmin";
+  const newPin = (input?.value || "").trim();
+  if (newPin.length < 4) { toast("4 caractères minimum"); return; }
+
+  const res = typeof remoteUpdatePin === "function"
+    ? await remoteUpdatePin(newPin, targetRole)
+    : { ok: false, error: "Fonction remoteUpdatePin absente" };
+
+  if (res?.ok) {
+    if (input) input.value = "";
+    toast(`PIN ${ROLE_LABELS[targetRole] || targetRole} mis à jour`);
+  } else {
+    toast(res?.error || "Erreur PIN");
+  }
+}
+
+async function repairSheetsFromApp() {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const token = getAdminAuthToken_();
+  const endpoint = getApiEndpoint_();
+  if (!token || !endpoint) { toast("Session ou URL API manquante"); return; }
+
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "repairSheets", token, clientId: getClientId() })
+    });
+    const res = await resp.json();
+    if (!res?.ok) {
+      logAdminEvent("ERROR", "repairSheets", res?.error || "Échec réparation Sheets");
+      toast(res?.error || "Échec réparation Sheets");
+      return;
+    }
+    logAdminEvent("INFO", "repairSheets", "Onglets et en-têtes Google Sheets vérifiés");
+    toast("Onglets et en-têtes Google Sheets vérifiés");
+    if (typeof syncFromCloud === "function") await syncFromCloud(true);
+  } catch {
+    logAdminEvent("ERROR", "repairSheets", "Erreur réseau pendant la réparation");
+    toast("Erreur réseau pendant la réparation");
+  }
+}
+
+async function forcePushToCloud() {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const token = getAdminAuthToken_();
+  const endpoint = getApiEndpoint_();
+  if (!token || !endpoint) {
+    toast("Session ou URL API manquante");
+    return;
+  }
+
+  const ok = await confirmDialog({
+    title: "Écraser Google Sheets",
+    message: "ATTENTION : cette action remplace les données de Google Sheets par celles de ce poste. Continuer ?",
+    confirmText: "Écraser",
+    danger: true
+  });
+  if (!ok) return;
+
+  const nextEpoch = new Date().toISOString();
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        ...buildSyncPayload(true),
+        token,
+        syncEpoch: nextEpoch,
+        forceReplace: true
+      })
+    });
+    const res = await resp.json();
+    if (!res || !res.ok) {
+      logAdminEvent("ERROR", "forcePushToCloud", res?.error || "Échec de l'envoi forcé");
+      toast(res?.error || "Échec de l'envoi forcé");
+      return;
+    }
+    pendingQueue = [];
+    saveQueue();
+    setLocalSyncEpoch(res.syncEpoch || nextEpoch);
+    logAdminEvent("WARN", "forcePushToCloud", "Google Sheets remplacé par ce poste");
+    toast("Google Sheets remplacé par ce poste");
+    if (typeof syncFromCloud === "function") await syncFromCloud(true);
+  } catch {
+    logAdminEvent("ERROR", "forcePushToCloud", "Erreur réseau pendant l'envoi");
+    toast("Erreur réseau pendant l'envoi");
+  }
+}
+
+// Onglet Gestion (Super-Admin)
+function renderAdminGestion() {
+  if (!hasAdminRole_("superadmin")) return;
+  const statsEl = document.getElementById("adminTechStats");
+  const logsEl = document.getElementById("adminLogsList");
+  const level = document.getElementById("logLevelFilter")?.value || "ALL";
+
+  const deletedItems = (db.items || []).filter(i => i.deleted).length;
+  const deletedChecks = (db.checks || []).filter(c => c.deleted).length;
+  const deletedAnom = (db.anomalies || []).filter(a => a.deleted).length;
+  const logs = typeof getAdminLogs === "function" ? getAdminLogs() : [];
+  const errCount = logs.filter(l => l.level === "ERROR").length;
+
+  if (statsEl) {
+    statsEl.innerHTML = `
+      <div class="stat-box"><strong>${pendingQueue.length}</strong><span>File hors-ligne</span></div>
+      <div class="stat-box"><strong>${errCount}</strong><span>Erreurs journalisées</span></div>
+      <div class="stat-box"><strong>${deletedItems + deletedChecks + deletedAnom}</strong><span>Éléments masqués</span></div>
+      <div class="stat-box"><strong>${lastSyncAt ? formatDate(lastSyncAt) : "—"}</strong><span>Dernière synchro</span></div>
+    `;
+  }
+
+  if (logsEl) {
+    const filtered = level === "ALL" ? logs : logs.filter(l => l.level === level);
+    logsEl.innerHTML = filtered.length ? filtered.map(l => {
+      const cls = l.level === "ERROR" ? "badge-bad" : l.level === "WARN" ? "badge-warn" : "badge-blue";
+      return `
+        <div class="item-row">
+          <span class="badge ${cls}">${escapeHtml(l.level)}</span>
+          <strong>${escapeHtml(l.action)}</strong>
+          <span class="item-meta">• ${formatDate(l.date)}</span>
+          <p style="margin:4px 0 0;">${escapeHtml(l.message)}</p>
+        </div>
+      `;
+    }).join("") : `<div class="empty-state"><strong>Aucun événement enregistré</strong></div>`;
+  }
+}
+
+async function retryPendingQueueNow() {
+  if (!hasAdminRole_("superadmin")) return;
+  await flushQueue();
+  await syncFromCloud(true);
+  renderAdminGestion();
+}
+
+async function clearAdminLogsUI() {
+  if (!hasAdminRole_("superadmin")) return;
+  const ok = await confirmDialog({
+    title: "Vider le journal",
+    message: "Vider le journal local des événements et erreurs ?",
+    confirmText: "Vider",
+    danger: true
+  });
+  if (!ok) return;
+
+  clearAdminLogs();
+  renderAdminGestion();
+  toast("Journal vidé");
+}
+
+function triggerDownload_(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// --- 5. Exports & imports ---
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+  triggerDownload_(blob, `caserne_nouvion_backup_${new Date().toISOString().slice(0, 10)}.json`);
+}
+
+function exportCSV() {
+  const rows = [["Engin", "Zone", "Sac", "Sous-partie", "Matériel", "Type", "Fréquence", "Statut", "Dernière vérif"]];
+  (db.items || []).filter(i => !i.deleted).forEach(i => {
+    rows.push([
+      i.engin || "",
+      i.zone || "",
+      i.sac || "",
+      i.sousPartie || "",
+      i.name || "",
+      i.type || "",
+      i.freq || "",
+      i.statut || "Présent",
+      i.lastCheck || ""
+    ]);
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+  triggerDownload_(blob, `inventaire_nouvion_${new Date().toISOString().slice(0, 10)}.csv`);
+}
+
+function importJSON(event) {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || "{}"));
+      if (!parsed || typeof parsed !== "object") { toast("Fichier JSON invalide"); return; }
+      const ok = await confirmDialog({
+        title: "Importer un fichier JSON",
+        message: "Remplacer la base locale par cet import JSON ?",
+        confirmText: "Remplacer",
+        danger: true
+      });
+      if (!ok) return;
+      db = migrateDB(parsed);
+      saveDB(false);
+      toast("Import JSON réussi");
+      switchAdminTab("dash");
+    } catch {
+      toast("Erreur de lecture JSON");
+    }
+  };
+  reader.readAsText(file);
+}
