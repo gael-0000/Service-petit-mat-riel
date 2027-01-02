@@ -5,7 +5,7 @@
 const ADMIN_ROLE_KEY = "caserne_admin_role";
 const ROLE_TABS = {
   chef: ["dash", "suivi", "hist", "bilan"],
-  responsable: ["dash", "inv", "anom", "inter", "suivi", "hist", "lots", "bilan"],
+  responsable: ["dash", "inv", "anom", "inter", "suivi", "hist", "ordre", "lots", "bilan"],
   superadmin: ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "bilan", "gestion", "save"]
 };
 const ROLE_LABELS = {
