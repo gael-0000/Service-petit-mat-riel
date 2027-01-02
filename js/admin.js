@@ -523,7 +523,7 @@ function renderAdminHistory() {
         <div class="item-meta" style="padding:4px 0;border-top:1px solid rgba(0,0,0,.06);">
           <strong>${escapeHtml(c.itemName)}</strong>
           <span class="badge ${stCls}">${escapeHtml(c.status)}</span>
-- ${escapeHtml(c.zone || "-")} • ${formatDate(c.date)}
+          • ${escapeHtml(c.zone || "-")} • ${formatDate(c.date)}
         </div>
       `;
     }).join("");
@@ -616,6 +616,7 @@ function renderAdminSectionOrder() {
     </div>
   `).join("") : `<div class="empty-state"><strong>Aucun volet matériel</strong></div>`;
 }
+
 function populateAdminLotSelects() {
   const sel = document.getElementById("addLot");
   if (!sel) return;
@@ -732,6 +733,61 @@ async function updatePin() {
   const res = await remoteUpdatePin((input?.value || "").trim());
   if (res.ok) { if (input) input.value = ""; toast("PIN mis à jour"); }
   else toast(res.error || "Erreur PIN");
+}
+
+function getAdminAuthToken_() {
+  if (typeof adminToken === "string" && adminToken) return adminToken;
+  if (typeof getAdminToken === "function") return getAdminToken() || "";
+  return sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || "";
+}
+
+async function forcePushToCloud() {
+  if (!isAdmin) { toast("Session Admin requise"); return; }
+  const token = getAdminAuthToken_();
+  if (!token) {
+    toast("Jeton Admin absent : reconnecte-toi avec le PIN");
+    return;
+  }
+  const ok = confirm(
+    "ATTENTION : cette action remplace les données de Google Sheets par celles de ce poste. Continuer ?"
+  );
+  if (!ok) return;
+
+  const endpoint = (typeof API_URL !== "undefined" && API_URL)
+    ? API_URL
+    : (window.APP_CONFIG?.apiUrl || "");
+  if (!endpoint) {
+    toast("URL Google Apps Script introuvable");
+    return;
+  }
+
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "sync",
+        token,
+        forceReplace: true,
+        items: db.items || [],
+        anomalies: db.anomalies || [],
+        verifSessions: db.verifSessions || [],
+        checks: db.checks || [],
+        engins: db.engins || [],
+        lots: db.lots || [],
+        sectionOrder: db.sectionOrder || {}
+      })
+    });
+    const res = await resp.json();
+    if (!res || !res.ok) {
+      toast(res?.error || "Échec de l'envoi forcé");
+      return;
+    }
+    toast("Google Sheets remplacé par ce poste");
+    if (typeof syncFromCloud === "function") await syncFromCloud(true);
+  } catch {
+    toast("Erreur réseau pendant l'envoi");
+  }
 }
 
 function triggerDownload_(blob, filename) {
