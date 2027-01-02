@@ -210,6 +210,7 @@
           <label for="bilanMonth" class="sr-only">Mois</label>
           <input id="bilanMonth" type="month">
           <button type="button" class="btn btn-primary" onclick="printMonthlyReport(document.getElementById('bilanMonth').value)">Aperçu / PDF</button>
+          <button type="button" class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
           <button type="button" class="btn btn-red" onclick="triggerArchiveAndPurge(document.getElementById('bilanMonth').value)">Archiver &amp; purger</button>
         </div>
         <div id="bilanPreview" style="margin-top:12px;"></div>
@@ -220,20 +221,52 @@
       </div>
 
       <div id="adminSave" class="card admin-tab hidden">
-        <h3>Synchronisation &amp; Sauvegardes</h3>
-        <div class="row">
-          <button type="button" class="btn btn-primary" onclick="syncFromCloud(true)">Forcer la synchro Sheets</button>
-          <button type="button" class="btn" onclick="exportJSON()">Export JSON</button>
-          <button type="button" class="btn" onclick="exportCSV()">Export CSV</button>
-          <button type="button" class="btn btn-red" onclick="forcePushToCloud()">Forcer l'envoi vers Sheets</button>
-          <label class="btn">Import JSON<input type="file" accept="application/json" class="hidden" onchange="importJSON(event)"></label>
+        <h3>Paramètres &amp; synchronisation</h3>
+
+        <div class="param-group">
+          <div class="param-group-head">
+            <span class="param-group-title">Données partagées</span>
+          </div>
+          <div class="param-actions-grid">
+            <button type="button" class="btn btn-primary param-action-btn" onclick="syncFromCloud(true)">
+              <span>Actualiser depuis Google Sheets</span>
+              <small>Récupère les vérifs et modifs des autres postes</small>
+            </button>
+          </div>
         </div>
-        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
-        <h3>Sécurité (PIN Admin)</h3>
-        <div class="row">
-          <input id="newPinInput" type="password" inputmode="numeric" placeholder="Nouveau PIN (4 car. min)">
-          <button type="button" class="btn btn-primary" onclick="updatePin()">Mettre à jour le PIN</button>
+
+        <div class="param-group">
+          <div class="param-group-head">
+            <span class="param-group-title">Sécurité (PIN Admin)</span>
+          </div>
+          <label for="newPinInput">Nouveau PIN (4 caractères min.)</label>
+          <div class="row">
+            <input id="newPinInput" type="password" inputmode="numeric" placeholder="Ex : 2580">
+            <button type="button" class="btn btn-primary" onclick="updatePin()">Mettre à jour le PIN</button>
+          </div>
         </div>
+
+        <details class="param-group is-danger">
+          <summary style="cursor:pointer;font-weight:800;">Secours &amp; actions sensibles (réservé référent)</summary>
+          <div style="margin-top:10px;">
+            <div class="param-actions-grid" style="margin-bottom:10px;">
+              <button type="button" class="btn btn-secondary param-action-btn" onclick="exportJSON()">
+                <span>Sauvegarder (fichier complet)</span>
+                <small>Télécharge une copie JSON de secours</small>
+              </button>
+              <label class="btn btn-secondary param-action-btn" style="cursor:pointer;">
+                <span>Restaurer une sauvegarde</span>
+                <small>Charge un fichier JSON local</small>
+                <input type="file" accept="application/json" class="hidden" onchange="importJSON(event)">
+              </label>
+            </div>
+
+            <button type="button" class="btn btn-red param-action-btn btn-block" onclick="forcePushToCloud()">
+              <span>Écraser Google Sheets (secours)</span>
+              <small>Remplace le Sheet par ce poste — risque d'écraser des modifs récentes</small>
+            </button>
+          </div>
+        </details>
       </div>
     </section>
   </main>
