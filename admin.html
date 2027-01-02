@@ -324,6 +324,20 @@
     </div>
   </div>
 
+  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" onclick="resolveConfirmModal_(false)">
+    <div class="modal-card confirm-modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <strong id="confirmModalTitle">Confirmation</strong>
+        <button type="button" class="btn btn-sm" onclick="resolveConfirmModal_(false)" aria-label="Fermer">✕</button>
+      </div>
+      <p id="confirmModalMessage" class="confirm-modal-message"></p>
+      <div class="row-actions confirm-modal-actions">
+        <button type="button" id="confirmModalCancel" class="btn btn-secondary" onclick="resolveConfirmModal_(false)">Annuler</button>
+        <button type="button" id="confirmModalOk" class="btn btn-red" onclick="resolveConfirmModal_(true)">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="js/config.js?v=2"></script>
