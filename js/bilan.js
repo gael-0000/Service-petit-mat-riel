@@ -317,12 +317,29 @@ function renderBilanPreview() {
 }
 
 function printMonthlyReport(ym) {
-  if (!ym) { toast("Sélectionne un mois."); return; }
-  const r = buildMonthlyReport(ym);
-  const rateColor = r.rate >= 90 ? "#15803d" : r.rate >= 70 ? "#a16207" : "#b91c1c";
+  if (!ym) {
+    if (typeof toast === "function") toast("Sélectionne un mois.");
+    return;
+  }
 
+  let r;
+  try {
+    r = buildMonthlyReport(ym);
+  } catch (err) {
+    console.error("buildMonthlyReport error:", err);
+    if (typeof logAdminEvent === "function") {
+      logAdminEvent("ERROR", "printMonthlyReport", String(err?.message || err || "Erreur génération bilan"));
+    }
+    if (typeof toast === "function") toast("Erreur lors de la préparation du bilan.");
+    return;
+  }
+
+  const rateColor = r.rate >= 90 ? "#15803d" : r.rate >= 70 ? "#a16207" : "#b91c1c";
   const win = window.open("", "_blank");
-  if (!win) { toast("Autorise les pop-ups pour imprimer le bilan."); return; }
+  if (!win) {
+    if (typeof toast === "function") toast("Autorise les pop-ups pour ouvrir l'aperçu PDF.");
+    return;
+  }
 
   const enginRows = r.byEngin.map(e => {
     const pct = e.expected > 0 ? Math.round((e.doneCapped / e.expected) * 100) : 100;
@@ -345,7 +362,7 @@ function printMonthlyReport(ym) {
       </tr>`).join("")
     : `<tr><td colspan="5" style="color:#64748b;text-align:center;">Aucun matériel récurrent sur la période.</td></tr>`;
 
-  win.document.write(`<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
@@ -396,10 +413,12 @@ function printMonthlyReport(ym) {
   <h2>Suivi Pharmacie / Hôpital (VSAV &amp; IUPS)</h2>
   <p style="font-size:12px;">Matériels actuellement marqués « Hôpital » : <strong>${r.hospitalItems.length}</strong>${r.hospitalItems.length ? " — " + r.hospitalItems.map(i => bilanEscape(i.name)).join(", ") : ""}</p>
 </body>
-</html>`);
+</html>`;
+
+  win.document.open();
+  win.document.write(html);
   win.document.close();
 }
-
 async function triggerArchiveAndPurge(ym) {
   if (typeof hasAdminRole_ === "function" && !hasAdminRole_("superadmin")) {
     toast("Droits Super-Admin requis pour purger.");
