@@ -786,7 +786,7 @@ function getEditableSectionOrder(engin) {
 }
 
 function moveSectionOrder(engin, key, delta) {
-  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  if (!hasAdminRole_("Responsable")) { toast("Droits Responsable requis"); return; }
   if (!db.sectionOrder || typeof db.sectionOrder !== "object") db.sectionOrder = {};
   const list = [...getEditableSectionOrder(engin)];
   const idx = list.indexOf(key);
