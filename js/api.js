@@ -163,7 +163,7 @@ async function authAdminWithPin(pin) {
     if (data && data.ok && data.token) {
       adminToken = data.token;
       isAdmin = true;
-      return { ok: true };
+      return { ok: true, role: data.role || "superadmin" };
     }
     return { ok: false, error: (data && data.error) || "Code PIN incorrect." };
   } catch {
@@ -171,7 +171,7 @@ async function authAdminWithPin(pin) {
   }
 }
 
-async function remoteUpdatePin(newPin) {
+async function remoteUpdatePin(newPin, targetRole = "superadmin") {
   const cleanPin = String(newPin || "").trim();
   if (cleanPin.length < 4) return { ok: false, error: "4 caractères minimum." };
   if (!SHEET_API_URL || !adminToken) return { ok: false, error: "Session Admin requise." };
@@ -179,7 +179,13 @@ async function remoteUpdatePin(newPin) {
     const res = await fetch(SHEET_API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "updatePin", token: adminToken, newPin: cleanPin, clientId: getClientId() })
+      body: JSON.stringify({
+        action: "updatePin",
+        token: adminToken,
+        targetRole,
+        newPin: cleanPin,
+        clientId: getClientId()
+      })
     });
     const data = await res.json();
     return data && data.ok ? { ok: true } : { ok: false, error: (data && data.error) || "Erreur PIN." };
@@ -232,7 +238,7 @@ async function flushQueue() {
   const remaining = [];
   for (const job of pendingQueue) {
     if (localEpoch && job.syncEpoch && job.syncEpoch !== localEpoch) {
-      continue; // Ignore les vieilles files d'attente d'avant un reset/forceReplace
+      continue;
     }
     try {
       await fetch(SHEET_API_URL, {
@@ -257,7 +263,6 @@ async function syncFromCloud(showToast) {
   }
   updateSyncBadge("Synchro...");
   try {
-    // 1. On lit d'abord Sheets pour vérifier le syncEpoch avant d'envoyer quoi que ce soit
     const res = await fetch(SHEET_API_URL, { cache: "no-store" });
     const cloud = await res.json();
     if (cloud && cloud.presence && typeof cloud.presence === "object") {
@@ -267,7 +272,6 @@ async function syncFromCloud(showToast) {
       const migratedCloud = migrateDB(cloud);
       const cloudEpoch = String(cloud.syncEpoch || "");
       const localEpoch = getLocalSyncEpoch();
-      // Si le serveur a un epoch et qu'il diffère du local (y compris si le local était vide)
       const epochChanged = Boolean(cloudEpoch && cloudEpoch !== localEpoch);
 
       if (epochChanged) {
@@ -283,7 +287,6 @@ async function syncFromCloud(showToast) {
 
       if (cloudEpoch) setLocalSyncEpoch(cloudEpoch);
 
-      // 2. Seulement si l'epoch est identique, on vide la file d'attente hors-ligne
       if (pendingQueue.length > 0) {
         await flushQueue();
       }
