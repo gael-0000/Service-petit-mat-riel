@@ -84,6 +84,9 @@ function applyRolePermissionsUI_() {
   const role = currentAdminRole || "superadmin";
   const allowedTabs = ROLE_TABS[role] || ROLE_TABS.chef;
 
+  const panel = document.getElementById("adminPanel");
+  if (panel) panel.setAttribute("data-admin-role", role);
+
   document.querySelectorAll(".chip[data-tab]").forEach(chip => {
     const tab = chip.dataset.tab;
     chip.classList.toggle("hidden", !allowedTabs.includes(tab));
