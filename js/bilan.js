@@ -419,6 +419,7 @@ function printMonthlyReport(ym) {
   win.document.write(html);
   win.document.close();
 }
+
 async function triggerArchiveAndPurge(ym) {
   if (typeof hasAdminRole_ === "function" && !hasAdminRole_("superadmin")) {
     toast("Droits Super-Admin requis pour purger.");
@@ -432,7 +433,15 @@ async function triggerArchiveAndPurge(ym) {
   const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   if (ym >= currentYm) { toast("Impossible de purger le mois en cours ou futur."); return; }
 
-  if (!confirm(`Archiver sur Drive et purger les checks de ${ym} (sessions > 30 j / anomalies Géré > 6 mois) ?`)) return;
+  const ok = typeof confirmDialog === "function"
+    ? await confirmDialog({
+        title: "Archiver et purger",
+        message: `Archiver sur Drive et purger les checks de ${ym} (sessions > 30 j / anomalies Géré > 6 mois) ?`,
+        confirmText: "Archiver & purger",
+        danger: true
+      })
+    : confirm(`Archiver sur Drive et purger les checks de ${ym} (sessions > 30 j / anomalies Géré > 6 mois) ?`);
+  if (!ok) return;
 
   const report = buildMonthlyReport(ym);
   const blob = new Blob([JSON.stringify({ report, snapshotDate: new Date().toISOString(), db }, null, 2)], { type: "application/json" });
