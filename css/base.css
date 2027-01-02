@@ -261,7 +261,7 @@ input:focus, select:focus, textarea:focus {
 }
 textarea { min-height: 74px; resize: vertical; }
 
-/* Onglets Admin — 2 couleurs (basique bleu / action alerte) + défilement horizontal */
+/* Onglets Admin — 1 palette par rôle (jour & nuit) */
 .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
@@ -272,51 +272,74 @@ textarea { min-height: 74px; resize: vertical; }
 }
 .chip:hover { transform: translateY(-1px); }
 
-/* Couleur 1 : basique (consultation / paramétrage) */
-.chip[data-tab="dash"],
-.chip[data-tab="inv"],
-.chip[data-tab="hist"],
-.chip[data-tab="engins"],
-.chip[data-tab="ordre"],
-.chip[data-tab="lots"],
-.chip[data-tab="gestion"],
-.chip[data-tab="save"] {
+/* Chef de centre -> Bleu */
+#adminPanel[data-admin-role="chef"] .chip {
   border-color: #7dd3fc;
-  color: var(--blue);
-  background: var(--blue-bg);
+  color: #0369a1;
+  background: #e0f2fe;
+}
+#adminPanel[data-admin-role="chef"] .chip.active {
+  background: #0284c7;
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.28);
 }
 
-/* Couleur 2 : action à faire / suivi / bilan */
-.chip[data-tab="anom"],
-.chip[data-tab="inter"],
-.chip[data-tab="suivi"],
-.chip[data-tab="bilan"] {
-  border-color: #fcd34d;
-  color: var(--warn);
-  background: var(--warn-bg);
+/* Responsable -> Orange / Rouge */
+#adminPanel[data-admin-role="responsable"] .chip {
+  border-color: #fdba74;
+  color: #9a3412;
+  background: #ffedd5;
+}
+#adminPanel[data-admin-role="responsable"] .chip.active {
+  background: linear-gradient(135deg, #ea580c 0%, #dc2626 100%);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.28);
 }
 
-/* États actifs */
-.chip.active {
-  color: #fff !important;
-  border-color: transparent !important;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+/* Super-Admin -> Violet */
+#adminPanel[data-admin-role="superadmin"] .chip {
+  border-color: #c4b5fd;
+  color: #6d28d9;
+  background: #ede9fe;
 }
-.chip[data-tab="dash"].active,
-.chip[data-tab="inv"].active,
-.chip[data-tab="hist"].active,
-.chip[data-tab="engins"].active,
-.chip[data-tab="ordre"].active,
-.chip[data-tab="lots"].active,
-.chip[data-tab="gestion"].active,
-.chip[data-tab="save"].active {
-  background: var(--primary-dark) !important;
+#adminPanel[data-admin-role="superadmin"] .chip.active {
+  background: #7c3aed;
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(124, 58, 237, 0.3);
 }
-.chip[data-tab="anom"].active,
-.chip[data-tab="inter"].active,
-.chip[data-tab="suivi"].active,
-.chip[data-tab="bilan"].active {
-  background: #b45309 !important;
+
+/* Mode nuit doux par rôle */
+body[data-theme="dark"] #adminPanel[data-admin-role="chef"] .chip {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.16);
+}
+body[data-theme="dark"] #adminPanel[data-admin-role="chef"] .chip.active {
+  background: #0284c7;
+  color: #fff;
+}
+
+body[data-theme="dark"] #adminPanel[data-admin-role="responsable"] .chip {
+  border-color: rgba(251, 146, 60, 0.45);
+  color: #fdba74;
+  background: rgba(234, 88, 12, 0.18);
+}
+body[data-theme="dark"] #adminPanel[data-admin-role="responsable"] .chip.active {
+  background: linear-gradient(135deg, #ea580c 0%, #dc2626 100%);
+  color: #fff;
+}
+
+body[data-theme="dark"] #adminPanel[data-admin-role="superadmin"] .chip {
+  border-color: rgba(167, 139, 250, 0.45);
+  color: #c4b5fd;
+  background: rgba(124, 58, 237, 0.2);
+}
+body[data-theme="dark"] #adminPanel[data-admin-role="superadmin"] .chip.active {
+  background: #7c3aed;
+  color: #fff;
 }
 
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.01em; }
