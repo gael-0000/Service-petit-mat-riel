@@ -1,12 +1,69 @@
 // ==========================================================================
-// Administration — PIN, onglets, inventaire, anomalies, inter, lots et exports
+// Administration — Multi-rôles, PIN, onglets, inventaire, anomalies, lots et exports
 // ==========================================================================
+
+const ADMIN_ROLE_KEY = "caserne_admin_role";
+const ROLE_TABS = {
+  chef: ["dash", "bilan", "hist", "suivi"],
+  responsable: ["dash", "inv", "anom", "inter", "suivi", "hist", "lots", "bilan"],
+  superadmin: ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "bilan", "save"]
+};
+const ROLE_LABELS = {
+  chef: "Chef de centre",
+  responsable: "Responsable",
+  superadmin: "Super-Admin"
+};
+
+let currentAdminRole = sessionStorage.getItem(ADMIN_ROLE_KEY) || "";
+
+function getRoleRank_(role) {
+  const ranks = { chef: 1, responsable: 2, superadmin: 3 };
+  return ranks[role] || 0;
+}
+
+function hasAdminRole_(minRole) {
+  if (!isAdmin) return false;
+  const effectiveRole = currentAdminRole || "superadmin";
+  return getRoleRank_(effectiveRole) >= getRoleRank_(minRole);
+}
+
+function applyRolePermissionsUI_() {
+  const role = currentAdminRole || "superadmin";
+  const allowedTabs = ROLE_TABS[role] || ROLE_TABS.chef;
+
+  document.querySelectorAll(".chip[data-tab]").forEach(chip => {
+    const tab = chip.dataset.tab;
+    chip.classList.toggle("hidden", !allowedTabs.includes(tab));
+  });
+
+  // Badge de rôle discret dans la barre si présent
+  let roleBadge = document.getElementById("adminRoleBadge");
+  if (!roleBadge) {
+    const sub = document.querySelector(".header-sub");
+    if (sub) {
+      roleBadge = document.createElement("span");
+      roleBadge.id = "adminRoleBadge";
+      roleBadge.className = "pill";
+      sub.appendChild(roleBadge);
+    }
+  }
+  if (roleBadge) roleBadge.textContent = ROLE_LABELS[role] || role;
+
+  // Masquer les blocs réservés Super-Admin dans Paramètres
+  const isSuper = hasAdminRole_("superadmin");
+  document.querySelectorAll("[data-superadmin-only]").forEach(el => {
+    el.classList.toggle("hidden", !isSuper);
+  });
+}
 
 // Initialisation et authentification PIN
 document.addEventListener("DOMContentLoaded", () => {
   updateSyncBadge();
   syncFromCloud(false).then(() => {
-    if (isAdmin) renderAnomalyAlertBanner();
+    if (isAdmin) {
+      applyRolePermissionsUI_();
+      renderAnomalyAlertBanner();
+    }
   });
 });
 
@@ -22,9 +79,16 @@ async function unlockAdmin() {
     localStorage.removeItem(PIN_FAIL_KEY);
     localStorage.removeItem(PIN_LOCK_KEY);
     if (input) input.value = "";
+
+    currentAdminRole = res.role || "superadmin";
+    sessionStorage.setItem(ADMIN_ROLE_KEY, currentAdminRole);
+
     document.getElementById("adminLock")?.classList.add("hidden");
     document.getElementById("adminPanel")?.classList.remove("hidden");
-    switchAdminTab("dash");
+    applyRolePermissionsUI_();
+
+    const allowed = ROLE_TABS[currentAdminRole] || ROLE_TABS.chef;
+    switchAdminTab(allowed.includes("dash") ? "dash" : allowed[0]);
     return;
   }
   const fails = Number(localStorage.getItem(PIN_FAIL_KEY) || 0) + 1;
@@ -39,6 +103,12 @@ async function unlockAdmin() {
 
 // Navigation onglets et tableau de bord
 function switchAdminTab(tab) {
+  const role = currentAdminRole || "superadmin";
+  const allowed = ROLE_TABS[role] || ROLE_TABS.chef;
+  if (!allowed.includes(tab)) {
+    tab = allowed[0] || "dash";
+  }
+
   renderAnomalyAlertBanner();
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
   ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "bilan", "save"].forEach(t => {
@@ -54,6 +124,7 @@ function switchAdminTab(tab) {
   if (tab === "ordre") renderAdminSectionOrder();
   if (tab === "lots") { populateAdminEnginSelects(); renderAdminLots(); }
   if (tab === "bilan" && typeof initBilanTab === "function") initBilanTab();
+  if (tab === "save") applyRolePermissionsUI_();
 }
 
 // Vérifie si une session a une progression réelle (évite d'afficher les en_cours vides)
@@ -104,8 +175,14 @@ function renderAnomalyAlertBanner() {
   const parts = [];
   if (todoCount) parts.push(`${todoCount} anomalie(s) à traiter`);
   if (closeCount) parts.push(`${closeCount} demande(s) de clôture`);
+  const canSeeAnom = (ROLE_TABS[currentAdminRole || "superadmin"] || []).includes("anom");
   wrap.classList.remove("hidden");
-  wrap.innerHTML = `<div class="alert-banner"><div><strong>⚠️ ${escapeHtml(parts.join(" • "))}</strong></div><button type="button" class="btn btn-red btn-sm" onclick="switchAdminTab('anom')">Voir</button></div>`;
+  wrap.innerHTML = `
+    <div class="alert-banner">
+      <div><strong>⚠️ ${escapeHtml(parts.join(" • "))}</strong></div>
+      ${canSeeAnom ? `<button type="button" class="btn btn-red btn-sm" onclick="switchAdminTab('anom')">Voir</button>` : ""}
+    </div>
+  `;
 }
 
 function renderAdminDash() {
@@ -161,7 +238,7 @@ function toggleAddTypeFields() {
 }
 
 async function addItem() {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const name = (document.getElementById("addName")?.value || "").trim();
   if (!name) { toast("Nom requis"); return; }
   const empType = document.getElementById("addEmplacementType")?.value || "coffre";
@@ -198,7 +275,7 @@ async function addItem() {
 }
 
 function deleteItem(id) {
-  if (!isAdmin || !confirm("Retirer ce matériel ?")) return;
+  if (!hasAdminRole_("responsable") || !confirm("Retirer ce matériel ?")) return;
   const now = new Date().toISOString();
   db.items = db.items.map(i =>
     i.id === id ? { ...i, deleted: true, deletedAt: now, statutDate: now, updatedAt: now } : i
@@ -208,6 +285,7 @@ function deleteItem(id) {
 }
 
 function renderAdminInventory() {
+  const canEdit = hasAdminRole_("responsable");
   const filter = document.getElementById("invFilterEngin")?.value || "ALL";
   const query = (document.getElementById("invSearchInput")?.value || "").trim().toLowerCase();
   const wrap = document.getElementById("adminInvList");
@@ -234,7 +312,7 @@ function renderAdminInventory() {
           </div>
           ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" class="item-photo" alt="${escapeHtml(item.name)}" data-photo-src="${escapeHtml(item.photo)}" data-photo-title="${escapeHtml(item.name)}">` : ""}
         </div>
-        <div class="row-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="deleteItem('${escapeHtml(item.id)}')">Retirer</button></div>
+        ${canEdit ? `<div class="row-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="deleteItem('${escapeHtml(item.id)}')">Retirer</button></div>` : ""}
       </div>
     `;
   }).join("") : `<div class="empty-state"><strong>Aucun résultat</strong></div>`;
@@ -242,7 +320,7 @@ function renderAdminInventory() {
 
 // Anomalies, suivi terrain & sessions INTER
 function setAnomStatus(id, status) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
   const now = new Date().toISOString();
@@ -260,7 +338,7 @@ function setAnomStatus(id, status) {
 }
 
 function confirmCloseAnomaly(id) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
   const now = new Date().toISOString();
@@ -270,7 +348,7 @@ function confirmCloseAnomaly(id) {
   a.updates = Array.isArray(a.updates) ? a.updates : [];
   a.updates.push({
     date: now,
-    agent: "Admin",
+    agent: ROLE_LABELS[currentAdminRole] || "Admin",
     mode: "closed",
     note: `Clôture confirmée suite à vérif de ${req.agent || "agent"} (${formatDate(req.date)})`
   });
@@ -285,14 +363,14 @@ function confirmCloseAnomaly(id) {
 }
 
 function rejectCloseAnomaly(id) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
   const now = new Date().toISOString();
   a.updates = Array.isArray(a.updates) ? a.updates : [];
   a.updates.push({
     date: now,
-    agent: "Admin",
+    agent: ROLE_LABELS[currentAdminRole] || "Admin",
     mode: "keep_open",
     note: "Demande de clôture refusée : anomalie maintenue ouverte"
   });
@@ -307,7 +385,7 @@ function rejectCloseAnomaly(id) {
 }
 
 function saveAnomNote(id) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const a = db.anomalies.find(x => x.id === id);
   if (!a) return;
   a.adminNote = (document.getElementById(`anomNote_${id}`)?.value || "").trim();
@@ -317,7 +395,7 @@ function saveAnomNote(id) {
 }
 
 function deleteAnomaly(id) {
-  if (!isAdmin || !confirm("Supprimer définitivement cette anomalie ?")) return;
+  if (!hasAdminRole_("responsable") || !confirm("Supprimer définitivement cette anomalie ?")) return;
   const now = new Date().toISOString();
   db.anomalies = db.anomalies.map(a =>
     a.id === id ? { ...a, deleted: true, deletedAt: now, date: now, updatedAt: now } : a
@@ -328,6 +406,7 @@ function deleteAnomaly(id) {
 }
 
 function renderAdminAnomalies() {
+  const canEdit = hasAdminRole_("responsable");
   const filter = document.getElementById("anomFilterStatus")?.value || "ALL";
   const wrap = document.getElementById("adminAnomList");
   if (!wrap) return;
@@ -343,10 +422,12 @@ function renderAdminAnomalies() {
           <strong>🔔 Demande de clôture</strong>
           <div class="item-meta">Lors de la vérif du ${formatDate(req?.date)}, <strong>${escapeHtml(req?.agent || "un agent")}</strong> a validé la présence / état OK (${escapeHtml(req?.note || "")}). Peut-on clôturer l'anomalie ?</div>
         </div>
-        <div class="row-actions" style="margin-top:0;">
-          <button type="button" class="btn btn-ok btn-sm" onclick="confirmCloseAnomaly('${escapeHtml(a.id)}')">Clôturer</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="rejectCloseAnomaly('${escapeHtml(a.id)}')">Garder ouverte</button>
-        </div>
+        ${canEdit ? `
+          <div class="row-actions" style="margin-top:0;">
+            <button type="button" class="btn btn-ok btn-sm" onclick="confirmCloseAnomaly('${escapeHtml(a.id)}')">Clôturer</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="rejectCloseAnomaly('${escapeHtml(a.id)}')">Garder ouverte</button>
+          </div>
+        ` : ""}
       </div>
     ` : "";
     return `
@@ -357,22 +438,25 @@ function renderAdminAnomalies() {
         <p style="margin:6px 0 0;">${escapeHtml(a.comment)}</p>
         ${closeBox}
         ${updatesHtml}
-        <div class="anom-followup">
-          <textarea id="anomNote_${escapeHtml(a.id)}" placeholder="Note de suivi...">${escapeHtml(a.adminNote || "")}</textarea>
-          <div class="row-actions">
-            <button type="button" class="btn btn-red btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','À faire')">À faire</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','En cours')">En cours</button>
-            <button type="button" class="btn btn-ok btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','Géré')">Géré</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="saveAnomNote('${escapeHtml(a.id)}')">Enregistrer note</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="deleteAnomaly('${escapeHtml(a.id)}')">Supprimer</button>
+        ${canEdit ? `
+          <div class="anom-followup">
+            <textarea id="anomNote_${escapeHtml(a.id)}" placeholder="Note de suivi...">${escapeHtml(a.adminNote || "")}</textarea>
+            <div class="row-actions">
+              <button type="button" class="btn btn-red btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','À faire')">À faire</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','En cours')">En cours</button>
+              <button type="button" class="btn btn-ok btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','Géré')">Géré</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveAnomNote('${escapeHtml(a.id)}')">Enregistrer note</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="deleteAnomaly('${escapeHtml(a.id)}')">Supprimer</button>
+            </div>
           </div>
-        </div>
+        ` : ""}
       </div>
     `;
   }).join("") : `<div class="empty-state"><strong>Aucune anomalie</strong></div>`;
 }
 
 function renderAdminInter() {
+  const canEdit = hasAdminRole_("responsable");
   const wrap = document.getElementById("adminInterList");
   if (!wrap) return;
   const list = getAdminRelevantSessions(true);
@@ -386,8 +470,10 @@ function renderAdminInter() {
         ${s.interNote ? `<div class="item-meta">Motif : ${escapeHtml(s.interNote)}</div>` : ""}
         <div class="row-actions">
           ${s.status !== "validee" ? `<a class="btn btn-primary btn-sm" href="verif.html?engin=${encodeURIComponent(s.engin)}">Reprendre</a>` : ""}
-          <button type="button" class="btn btn-secondary btn-sm" onclick="archiveSession('${escapeHtml(s.id)}')">Archiver</button>
-          <button type="button" class="btn btn-red btn-sm" onclick="cancelSession('${escapeHtml(s.id)}')">Annuler</button>
+          ${canEdit ? `
+            <button type="button" class="btn btn-secondary btn-sm" onclick="archiveSession('${escapeHtml(s.id)}')">Archiver</button>
+            <button type="button" class="btn btn-red btn-sm" onclick="cancelSession('${escapeHtml(s.id)}')">Annuler</button>
+          ` : ""}
         </div>
       </div>
     `;
@@ -395,7 +481,7 @@ function renderAdminInter() {
 }
 
 function archiveSession(id) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const now = new Date().toISOString();
   db.verifSessions = (db.verifSessions || []).map(s =>
     s.id === id ? { ...s, status: "archivee", deleted: true, deletedAt: now, updatedAt: now } : s
@@ -407,7 +493,7 @@ function archiveSession(id) {
 }
 
 function cancelSession(id) {
-  if (!isAdmin || !confirm("Annuler et supprimer cette session INTER ?")) return;
+  if (!hasAdminRole_("responsable") || !confirm("Annuler et supprimer cette session INTER ?")) return;
   const now = new Date().toISOString();
   db.verifSessions = (db.verifSessions || []).map(s =>
     s.id === id ? { ...s, status: "annulee", deleted: true, deletedAt: now, updatedAt: now } : s
@@ -419,14 +505,14 @@ function cancelSession(id) {
 }
 
 function setItemStatut(id, statut) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const item = db.items.find(i => i.id === id);
   if (!item) return;
   const now = new Date().toISOString();
   item.statut = statut;
   item.suiviHidden = false;
   item.statutNote = (document.getElementById(`suiviNote_${id}`)?.value || "").trim();
-  item.statutBy = "Admin";
+  item.statutBy = ROLE_LABELS[currentAdminRole] || "Admin";
   item.statutDate = now;
   item.updatedAt = now;
   saveDB(true);
@@ -434,14 +520,14 @@ function setItemStatut(id, statut) {
 }
 
 function removeItemFromSuivi(id) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const item = db.items.find(i => i.id === id);
   if (!item) return;
   const now = new Date().toISOString();
   item.statut = "Présent";
   item.suiviHidden = true;
   item.statutNote = (document.getElementById(`suiviNote_${id}`)?.value || "").trim();
-  item.statutBy = "Admin";
+  item.statutBy = ROLE_LABELS[currentAdminRole] || "Admin";
   item.statutDate = now;
   item.updatedAt = now;
   saveDB(true);
@@ -450,6 +536,7 @@ function removeItemFromSuivi(id) {
 }
 
 function renderAdminSuivi() {
+  const canEdit = hasAdminRole_("responsable");
   const wrap = document.getElementById("adminSuiviList");
   if (!wrap) return;
   const filter = document.getElementById("suiviFilterStatut")?.value || "ABSENT";
@@ -462,14 +549,16 @@ function renderAdminSuivi() {
     <div class="item-row">
       <strong>${escapeHtml(i.name)}</strong> <span class="badge badge-warn">${escapeHtml(i.statut || "Présent")}</span>
       <div class="item-meta">${escapeHtml(i.engin)} • ${escapeHtml(i.zone)}</div>
-      <input id="suiviNote_${escapeHtml(i.id)}" type="text" value="${escapeHtml(i.statutNote || "")}" placeholder="Précision...">
-      <div class="row-actions">
-        <button type="button" class="btn btn-ok btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','Présent')">Présent</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','Hôpital')">Hôpital</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','En réparation')">Réparation</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','En révision')">Révision</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="removeItemFromSuivi('${escapeHtml(i.id)}')">Retirer du suivi</button>
-      </div>
+      ${canEdit ? `
+        <input id="suiviNote_${escapeHtml(i.id)}" type="text" value="${escapeHtml(i.statutNote || "")}" placeholder="Précision...">
+        <div class="row-actions">
+          <button type="button" class="btn btn-ok btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','Présent')">Présent</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','Hôpital')">Hôpital</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','En réparation')">Réparation</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="setItemStatut('${escapeHtml(i.id)}','En révision')">Révision</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="removeItemFromSuivi('${escapeHtml(i.id)}')">Retirer du suivi</button>
+        </div>
+      ` : (i.statutNote ? `<div class="item-meta">Note : ${escapeHtml(i.statutNote)}</div>` : "")}
     </div>
   `).join("") : `<div class="empty-state"><strong>Tout est présent</strong></div>`;
 }
@@ -587,6 +676,7 @@ function getEditableSectionOrder(engin) {
 }
 
 function moveSectionOrder(engin, key, delta) {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
   if (!db.sectionOrder || typeof db.sectionOrder !== "object") db.sectionOrder = {};
   const list = [...getEditableSectionOrder(engin)];
   const idx = list.indexOf(key);
@@ -626,7 +716,7 @@ function populateAdminLotSelects() {
 }
 
 function addLot() {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const nom = (document.getElementById("newLotName")?.value || "").trim();
   if (!nom) return;
   db.lots.push({
@@ -643,7 +733,7 @@ function addLot() {
 }
 
 function toggleLotActif(lotId) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("responsable")) { toast("Droits Responsable requis"); return; }
   const lot = db.lots.find(l => l.id === lotId);
   if (!lot) return;
   lot.actif = !isEnginActif(lot.actif);
@@ -652,6 +742,7 @@ function toggleLotActif(lotId) {
 }
 
 function renderAdminLots() {
+  const canEdit = hasAdminRole_("responsable");
   const wrap = document.getElementById("adminLotsList");
   if (!wrap) return;
   wrap.innerHTML = db.lots.length ? db.lots.map(l => {
@@ -660,14 +751,14 @@ function renderAdminLots() {
       <div class="item-row">
         <strong>${escapeHtml(l.nom)}</strong> <span class="badge ${st.cls}">${escapeHtml(st.label)}</span>
         <div class="item-meta">${escapeHtml(l.engin || "Non affecté")} • ${escapeHtml(l.freq)}</div>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleLotActif('${escapeHtml(l.id)}')">${isEnginActif(l.actif) ? "Marquer indisponible" : "Réactiver"}</button>
+        ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleLotActif('${escapeHtml(l.id)}')">${isEnginActif(l.actif) ? "Marquer indisponible" : "Réactiver"}</button>` : ""}
       </div>
     `;
   }).join("") : `<div class="empty-state"><strong>Aucun lot</strong></div>`;
 }
 
 function addEngin() {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
   const input = document.getElementById("newEnginName");
   const nom = (input?.value || "").trim();
   if (!nom) return;
@@ -680,7 +771,7 @@ function addEngin() {
 }
 
 function toggleEnginActif(id) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
   const e = db.engins.find(x => x.id === id);
   if (!e) return;
   e.actif = !isEnginActif(e.actif);
@@ -689,7 +780,7 @@ function toggleEnginActif(id) {
 }
 
 function deleteEngin(id) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
   const e = db.engins.find(x => x.id === id);
   if (!e || !confirm(`Supprimer "${e.nom}" ?`)) return;
   if (typeof releaseColorForEngin === "function") releaseColorForEngin(e.nom);
@@ -714,25 +805,20 @@ function getEnginColorDot(nom) {
 }
 
 function renderAdminEngins() {
+  const canEdit = hasAdminRole_("superadmin");
   const wrap = document.getElementById("adminEnginsList");
   if (!wrap) return;
   wrap.innerHTML = db.engins.map(e => `
     <div class="engin-line">
       <strong>${getEnginColorDot(e.nom)}${escapeHtml(e.nom)}</strong>
-      <div class="row-actions" style="margin-top:0;">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEnginActif('${escapeHtml(e.id)}')">${isEnginActif(e.actif) ? "Désactiver" : "Activer"}</button>
-        <button type="button" class="btn btn-red btn-sm" onclick="deleteEngin('${escapeHtml(e.id)}')">Supprimer</button>
-      </div>
+      ${canEdit ? `
+        <div class="row-actions" style="margin-top:0;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEnginActif('${escapeHtml(e.id)}')">${isEnginActif(e.actif) ? "Désactiver" : "Activer"}</button>
+          <button type="button" class="btn btn-red btn-sm" onclick="deleteEngin('${escapeHtml(e.id)}')">Supprimer</button>
+        </div>
+      ` : ""}
     </div>
   `).join("");
-}
-
-async function updatePin() {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
-  const input = document.getElementById("newPinInput");
-  const res = await remoteUpdatePin((input?.value || "").trim());
-  if (res.ok) { if (input) input.value = ""; toast("PIN mis à jour"); }
-  else toast(res.error || "Erreur PIN");
 }
 
 function getAdminAuthToken_() {
@@ -741,8 +827,67 @@ function getAdminAuthToken_() {
   return sessionStorage.getItem("adminToken") || localStorage.getItem("adminToken") || "";
 }
 
+function getApiEndpoint_() {
+  if (typeof API_URL !== "undefined" && API_URL) return API_URL;
+  return window.APP_CONFIG?.apiUrl || "";
+}
+
+async function updatePin() {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const input = document.getElementById("newPinInput");
+  const roleSelect = document.getElementById("newPinRoleSelect");
+  const targetRole = roleSelect?.value || "superadmin";
+  const newPin = (input?.value || "").trim();
+  if (newPin.length < 4) { toast("4 caractères minimum"); return; }
+
+  const token = getAdminAuthToken_();
+  const endpoint = getApiEndpoint_();
+  if (!token || !endpoint) {
+    toast("Session ou URL API manquante");
+    return;
+  }
+
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "updatePin", token, targetRole, newPin })
+    });
+    const res = await resp.json();
+    if (res?.ok) {
+      if (input) input.value = "";
+      toast(`PIN ${ROLE_LABELS[targetRole] || targetRole} mis à jour`);
+    } else {
+      toast(res?.error || "Erreur PIN");
+    }
+  } catch {
+    toast("Erreur réseau lors de la mise à jour du PIN");
+  }
+}
+
+async function repairSheetsFromApp() {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const token = getAdminAuthToken_();
+  const endpoint = getApiEndpoint_();
+  if (!token || !endpoint) { toast("Session ou URL API manquante"); return; }
+
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "repairSheets", token })
+    });
+    const res = await resp.json();
+    if (!res?.ok) { toast(res?.error || "Échec réparation Sheets"); return; }
+    toast("Onglets et en-têtes Google Sheets vérifiés");
+    if (typeof syncFromCloud === "function") await syncFromCloud(true);
+  } catch {
+    toast("Erreur réseau pendant la réparation");
+  }
+}
+
 async function forcePushToCloud() {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
   const token = getAdminAuthToken_();
   if (!token) {
     toast("Jeton Admin absent : reconnecte-toi avec le PIN");
@@ -753,9 +898,7 @@ async function forcePushToCloud() {
   );
   if (!ok) return;
 
-  const endpoint = (typeof API_URL !== "undefined" && API_URL)
-    ? API_URL
-    : (window.APP_CONFIG?.apiUrl || "");
+  const endpoint = getApiEndpoint_();
   if (!endpoint) {
     toast("URL Google Apps Script introuvable");
     return;
@@ -826,7 +969,7 @@ function exportCSV() {
 }
 
 function importJSON(event) {
-  if (!isAdmin) { toast("Session Admin requise"); return; }
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
   const file = event?.target?.files?.[0];
   if (!file) return;
   const reader = new FileReader();
