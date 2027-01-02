@@ -235,21 +235,35 @@
           </div>
         </div>
 
-        <div class="param-group">
+        <div class="param-group" data-superadmin-only>
           <div class="param-group-head">
-            <span class="param-group-title">Sécurité (PIN Admin)</span>
+            <span class="param-group-title">Sécurité (PIN multi-rôles)</span>
           </div>
-          <label for="newPinInput">Nouveau PIN (4 caractères min.)</label>
-          <div class="row">
-            <input id="newPinInput" type="password" inputmode="numeric" placeholder="Ex : 2580">
-            <button type="button" class="btn btn-primary" onclick="updatePin()">Mettre à jour le PIN</button>
+          <div class="grid-2">
+            <div>
+              <label for="newPinRoleSelect">Rôle cible</label>
+              <select id="newPinRoleSelect">
+                <option value="superadmin">Super-Admin (dépannage)</option>
+                <option value="responsable">Responsable (gestion)</option>
+                <option value="chef">Chef de centre (lecture)</option>
+              </select>
+            </div>
+            <div>
+              <label for="newPinInput">Nouveau PIN (4 caractères min.)</label>
+              <input id="newPinInput" type="password" inputmode="numeric" placeholder="Ex : 2580">
+            </div>
           </div>
+          <button type="button" class="btn btn-primary" onclick="updatePin()">Mettre à jour le PIN</button>
         </div>
 
-        <details class="param-group is-danger">
-          <summary style="cursor:pointer;font-weight:800;">Secours &amp; actions sensibles (réservé référent)</summary>
+        <details class="param-group is-danger" data-superadmin-only>
+          <summary style="cursor:pointer;font-weight:800;">Secours &amp; dépannage (Super-Admin)</summary>
           <div style="margin-top:10px;">
             <div class="param-actions-grid" style="margin-bottom:10px;">
+              <button type="button" class="btn btn-secondary param-action-btn" onclick="repairSheetsFromApp()">
+                <span>Réparer onglets Google Sheets</span>
+                <small>Crée les onglets manquants et vérifie les en-têtes</small>
+              </button>
               <button type="button" class="btn btn-secondary param-action-btn" onclick="exportJSON()">
                 <span>Sauvegarder (fichier complet)</span>
                 <small>Télécharge une copie JSON de secours</small>
