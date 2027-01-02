@@ -51,6 +51,7 @@
         <button type="button" class="chip" data-tab="ordre" onclick="switchAdminTab('ordre')">Ordre volets</button>
         <button type="button" class="chip" data-tab="lots" onclick="switchAdminTab('lots')">Lots</button>
         <button type="button" class="chip" data-tab="bilan" onclick="switchAdminTab('bilan')">Bilan</button>
+        <button type="button" class="chip" data-tab="gestion" onclick="switchAdminTab('gestion')">Gestion</button>
         <button type="button" class="chip" data-tab="save" onclick="switchAdminTab('save')">Paramètres</button>
       </div>
 
@@ -58,8 +59,11 @@
         <h3>Vue d'ensemble</h3>
         <div id="adminStats" class="grid"></div>
         <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
-        <h3>Par engin</h3>
+        <h3>État des engins en temps réel</h3>
         <div id="adminEnginSummary"></div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
+        <h3>Points d'attention</h3>
+        <div id="adminDashAlerts"></div>
       </div>
 
       <div id="adminInv" class="card admin-tab hidden">
@@ -211,16 +215,38 @@
           <input id="bilanMonth" type="month">
           <button type="button" class="btn btn-primary" onclick="printMonthlyReport(document.getElementById('bilanMonth').value)">Aperçu / PDF</button>
           <button type="button" class="btn btn-secondary" onclick="exportCSV()">Export CSV</button>
-          <button type="button" class="btn btn-red" onclick="triggerArchiveAndPurge(document.getElementById('bilanMonth').value)">Archiver &amp; purger</button>
+          <button type="button" class="btn btn-red" data-superadmin-only onclick="triggerArchiveAndPurge(document.getElementById('bilanMonth').value)">Archiver &amp; purger</button>
         </div>
         <div id="bilanPreview" style="margin-top:12px;"></div>
-        <p class="muted" style="margin-top:10px;">
+        <p class="muted" style="margin-top:10px;" data-superadmin-only>
           La purge est bloquée tant que la file hors-ligne n'est pas vide ou sur le mois en cours.
           Un export JSON est téléchargé avant l'appel serveur.
         </p>
       </div>
 
-      <div id="adminSave" class="card admin-tab hidden">
+      <div id="adminGestion" class="card admin-tab hidden" data-superadmin-only>
+        <div class="row">
+          <h3>Gestion &amp; diagnostic système</h3>
+          <div class="row-actions" style="margin-top:0;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="retryPendingQueueNow()">Rejouer la file</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="clearAdminLogsUI()">Vider le journal</button>
+          </div>
+        </div>
+        <div id="adminTechStats" class="grid" style="margin-top:10px;"></div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;">
+        <h3>Journal des événements, erreurs &amp; rejets</h3>
+        <div class="row">
+          <select id="logLevelFilter" onchange="renderAdminGestion()">
+            <option value="ALL">Tous les niveaux</option>
+            <option value="ERROR">Erreurs / Rejets</option>
+            <option value="WARN">Avertissements</option>
+            <option value="INFO">Actions / Infos</option>
+          </select>
+        </div>
+        <div id="adminLogsList" style="margin-top:10px;"></div>
+      </div>
+
+      <div id="adminSave" class="card admin-tab hidden" data-superadmin-only>
         <h3>Paramètres &amp; synchronisation</h3>
 
         <div class="param-group">
@@ -235,7 +261,7 @@
           </div>
         </div>
 
-        <div class="param-group" data-superadmin-only>
+        <div class="param-group">
           <div class="param-group-head">
             <span class="param-group-title">Sécurité (PIN multi-rôles)</span>
           </div>
@@ -256,7 +282,7 @@
           <button type="button" class="btn btn-primary" onclick="updatePin()">Mettre à jour le PIN</button>
         </div>
 
-        <details class="param-group is-danger" data-superadmin-only>
+        <details class="param-group is-danger">
           <summary style="cursor:pointer;font-weight:800;">Secours &amp; dépannage (Super-Admin)</summary>
           <div style="margin-top:10px;">
             <div class="param-actions-grid" style="margin-bottom:10px;">
