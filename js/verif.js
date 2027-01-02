@@ -491,8 +491,18 @@ function renderVerifSession() {
                     ${anomNote}
                     <div class="grid-2">
                       <div>
-                        <label for="res_${safeId}">État</label>
-                        <select id="res_${safeId}" ${isLocked ? "disabled" : ""} onchange="onItemStatusChange('${safeId}')">
+                        <label>État</label>
+                        <div class="status-toggle" role="group" aria-label="État du matériel">
+                          <label class="status-opt is-ok ${status === "OK" ? "is-selected" : ""} ${isLocked ? "is-disabled" : ""}">
+                            <input type="checkbox" ${status === "OK" ? "checked" : ""} ${isLocked ? "disabled" : ""} onchange="setItemStatus('${safeId}', 'OK')">
+                            <span>✓ OK</span>
+                          </label>
+                          <label class="status-opt is-ko ${status === "Anomalie" ? "is-selected" : ""} ${isLocked ? "is-disabled" : ""}">
+                            <input type="checkbox" ${status === "Anomalie" ? "checked" : ""} ${isLocked ? "disabled" : ""} onchange="setItemStatus('${safeId}', 'Anomalie')">
+                            <span>! Anomalie</span>
+                          </label>
+                        </div>
+                        <select id="res_${safeId}" class="hidden" ${isLocked ? "disabled" : ""} onchange="onItemStatusChange('${safeId}')">
                           <option value="OK" ${status === "OK" ? "selected" : ""}>OK</option>
                           <option value="Anomalie" ${status === "Anomalie" ? "selected" : ""}>Anomalie / Absent</option>
                         </select>
@@ -591,6 +601,30 @@ function renderVerifSession() {
   if (typeof renderEnginPresenceBanner === "function") {
     renderEnginPresenceBanner("verifPresenceBanner", activeEngin);
   }
+}
+
+function setItemStatus(id, status) {
+  const select = document.getElementById(`res_${id}`);
+  if (!select || select.disabled) return;
+
+  const row = select.closest("[data-item-draft]");
+  const checkboxes = row ? Array.from(row.querySelectorAll(".status-toggle input[type='checkbox']")) : [];
+  const targetStatus = status === "Anomalie" ? "Anomalie" : "OK";
+
+  const activeCheckbox = checkboxes.find(cb => cb.checked);
+  const nextStatus = activeCheckbox ? targetStatus : (targetStatus === "OK" ? "Anomalie" : "OK");
+
+  select.value = nextStatus;
+
+  row?.querySelectorAll(".status-opt").forEach((lbl, idx) => {
+    const cb = checkboxes[idx];
+    const optStatus = idx === 0 ? "OK" : "Anomalie";
+    const isChecked = optStatus === nextStatus;
+    if (cb) cb.checked = isChecked;
+    lbl.classList.toggle("is-selected", isChecked);
+  });
+
+  onItemStatusChange(id);
 }
 
 function onItemStatusChange(id) {
@@ -774,29 +808,20 @@ function confirmFullVerification() {
   const sections = buildSectionsForEngin(activeEngin);
   const allDone = sections.every(s => Boolean(activeSession.validatedSections?.[s.id]));
   if (!allDone) {
-    toast("Validez tous les volets avant confirmation");
+    toast("Valide tous les volets avant de confirmer.");
     return;
   }
 
   isVerifSubmitting = true;
   try {
-    const contributors = (activeSession.contributors || []).join(", ") || agent;
     const now = new Date().toISOString();
-    db.checks.unshift({
-      id: uid(), sessionId: activeSession.id, date: now, agent, engin: activeEngin, zone: "Synthèse", itemId: null,
-      itemName: `Vérification complète validée (${contributors})`, status: "OK",
-      pressure: null, qty: null, source: "Synthèse"
-    });
     activeSession.status = "validee";
-    activeSession.validatedAt = now;
+    activeSession.lastAgent = agent;
     activeSession.updatedAt = now;
-    activeSession.deleted = true;
-    activeSession.deletedAt = now;
-    activeSession.validatedSections = {};
-    activeSession.itemDrafts = {};
-    activeSession.vehicleDraft = null;
+    activeSession.lockedBy = "";
+    activeSession.lockedAt = null;
     saveDB(true);
-    toast(`Vérification complète de ${activeEngin} confirmée`);
+    toast(`Vérification ${activeEngin} validée`);
     resetVerifUiState({ clearQuery: true });
   } finally {
     isVerifSubmitting = false;
