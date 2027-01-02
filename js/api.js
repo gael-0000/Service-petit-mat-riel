@@ -56,7 +56,6 @@ function clearAdminLogs() {
   } catch {}
 }
 
-// Identifiant client et état local
 function getClientId() {
   const key = (typeof CLIENT_ID_KEY !== "undefined") ? CLIENT_ID_KEY : "caserne_nouvion_v5_client_id";
   let id = localStorage.getItem(key);
@@ -124,7 +123,6 @@ function saveDB(syncCloud = true) {
   else updateSyncBadge();
 }
 
-// Fusion et anti-résurrection
 function toMs(v) {
   if (!v) return 0;
   const t = new Date(v).getTime();
@@ -174,7 +172,6 @@ function mergeArraysById(localArr, cloudArr, dateFields) {
   return Array.from(map.values());
 }
 
-// Présence multi-poste (fusion locale + éventuel retour cloud)
 function setLocalPresence(engin, agent = "") {
   if (!engin || typeof touchEnginPresence !== "function") return;
   touchEnginPresence(engin, agent);
@@ -192,7 +189,6 @@ function getRemoteOrLocalPresence(engin, ttlMs = 4 * 60 * 1000) {
   return null;
 }
 
-// Auth Admin PIN (déléguée à Apps Script)
 async function authAdminWithPin(pin) {
   const cleanPin = String(pin || "").trim();
   if (!cleanPin) return { ok: false, error: "Code PIN requis." };
@@ -249,7 +245,6 @@ async function remoteUpdatePin(newPin, targetRole = "superadmin") {
   }
 }
 
-// Synchronisation Google Sheets (file d'attente hors-ligne)
 function buildSyncPayload(includeEngins = isAdmin) {
   const isSafePhoto = p => {
     if (!p) return "";
@@ -405,44 +400,11 @@ async function pushToCloud(showToast) {
   }
 }
 
-async function forcePushToCloud() {
-  if (!SHEET_API_URL) { toast("Aucune URL Apps Script"); return; }
-  if (!isAdmin || !adminToken) { toast("Connexion Admin requise"); return; }
-  if (!confirm("Forcer l'envoi vers Google Sheets et écraser l'état actuel du classeur avec cet appareil ?")) return;
-
-  const nextEpoch = new Date().toISOString();
-  const payload = {
-    ...buildSyncPayload(true),
-    syncEpoch: nextEpoch,
-    forceReplace: true
-  };
-  updateSyncBadge("Force...");
-  try {
-    await fetch(SHEET_API_URL, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
-    });
-    pendingQueue = [];
-    saveQueue();
-    setLocalSyncEpoch(nextEpoch);
-    logAdminEvent("WARN", "forcePushToCloud", "Écrasement forcé de Google Sheets", { nextEpoch });
-    toast("Envoi forcé lancé — synchro dans 4 s");
-    setTimeout(() => syncFromCloud(true), 4000);
-  } catch {
-    logAdminEvent("ERROR", "forcePushToCloud", "Échec de l'envoi forcé");
-    toast("Échec de l'envoi forcé");
-    updateSyncBadge("Erreur");
-  }
-}
-
 window.addEventListener("online", () => {
   flushQueue().then(() => setTimeout(() => syncFromCloud(false), 1500));
 });
 window.addEventListener("offline", () => updateSyncBadge());
 
-// Règles métier communes
 function isEnginActif(val) {
   if (val === false || val === 0) return false;
   if (typeof val === "string") {
