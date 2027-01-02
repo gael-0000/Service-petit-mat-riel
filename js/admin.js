@@ -4,9 +4,9 @@
 
 const ADMIN_ROLE_KEY = "caserne_admin_role";
 const ROLE_TABS = {
-  chef: ["dash", "bilan", "hist", "suivi"],
+  chef: ["dash", "suivi", "hist", "bilan"],
   responsable: ["dash", "inv", "anom", "inter", "suivi", "hist", "lots", "bilan"],
-  superadmin: ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "bilan", "save"]
+  superadmin: ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "bilan", "gestion", "save"]
 };
 const ROLE_LABELS = {
   chef: "Chef de centre",
@@ -109,7 +109,7 @@ function switchAdminTab(tab) {
 
   renderAnomalyAlertBanner();
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.tab === tab));
-  ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "bilan", "save"].forEach(t => {
+  ["dash", "inv", "anom", "inter", "suivi", "hist", "engins", "ordre", "lots", "bilan", "gestion", "save"].forEach(t => {
     document.getElementById("admin" + t.charAt(0).toUpperCase() + t.slice(1))?.classList.toggle("hidden", t !== tab);
   });
   if (tab === "dash") renderAdminDash();
@@ -122,10 +122,10 @@ function switchAdminTab(tab) {
   if (tab === "ordre") renderAdminSectionOrder();
   if (tab === "lots") { populateAdminEnginSelects(); renderAdminLots(); }
   if (tab === "bilan" && typeof initBilanTab === "function") initBilanTab();
+  if (tab === "gestion") renderAdminGestion();
   if (tab === "save") applyRolePermissionsUI_();
 }
 
-// Vérifie si une session a une progression réelle (évite d'afficher les en_cours vides)
 function hasAdminSessionProgress(s) {
   if (!s || s.deleted) return false;
   if (s.status === "inter_interrompue" || s.status === "validee") return true;
@@ -152,7 +152,6 @@ function hasAdminSessionProgress(s) {
   );
 }
 
-// Sessions pertinentes côté admin (exclut les en_cours vides, archivées ou annulées)
 function getAdminRelevantSessions(includeValidated = true) {
   return (db.verifSessions || []).filter(s => {
     if (!s || s.deleted) return false;
@@ -186,27 +185,94 @@ function renderAnomalyAlertBanner() {
 function renderAdminDash() {
   const statsEl = document.getElementById("adminStats");
   const sumEl = document.getElementById("adminEnginSummary");
-  const activeItems = (db.items || []).filter(i => !i.deleted);
-  const activeAnom = (db.anomalies || []).filter(a => !a.deleted);
-  const openAnom = activeAnom.filter(a => a.status !== "Géré").length;
+  const alertsEl = document.getElementById("adminDashAlerts");
+
+  const overview = typeof getFleetOverview === "function"
+    ? getFleetOverview()
+    : {
+        globalCompliance: 100,
+        totalItems: (db.items || []).filter(i => !i.deleted).length,
+        overdueCount: 0,
+        absentCount: 0,
+        openAnomCount: (db.anomalies || []).filter(a => !a.deleted && a.status !== "Géré").length,
+        closeRequestsCount: 0,
+        fleet: [],
+        overdueItems: [],
+        absentItems: []
+      };
+
   const openInter = getAdminRelevantSessions(false).length;
+  const compColor = overview.globalCompliance >= 90 ? "var(--ok, #16a34a)" : overview.globalCompliance >= 70 ? "var(--warn, #d97706)" : "var(--bad, #dc2626)";
+
   if (statsEl) {
     statsEl.innerHTML = `
-      <div class="stat-box"><strong>${activeItems.length}</strong><span>Matériels</span></div>
-      <div class="stat-box"><strong>${openAnom}</strong><span>Anomalies ouvertes</span></div>
-      <div class="stat-box"><strong>${openInter}</strong><span>INTER / en cours</span></div>
+      <div class="stat-box">
+        <strong style="color:${compColor}">${overview.globalCompliance}%</strong>
+        <span>Conformité flotte</span>
+      </div>
+      <div class="stat-box">
+        <strong>${overview.openAnomCount}${overview.closeRequestsCount ? ` (${overview.closeRequestsCount} clôture)` : ""}</strong>
+        <span>Anomalies ouvertes</span>
+      </div>
+      <div class="stat-box">
+        <strong>${overview.overdueCount}</strong>
+        <span>Contrôles en retard</span>
+      </div>
+      <div class="stat-box">
+        <strong>${overview.absentCount}</strong>
+        <span>Absents / Hôpital / Atelier</span>
+      </div>
+      <div class="stat-box">
+        <strong>${openInter}</strong>
+        <span>INTER / en cours</span>
+      </div>
     `;
   }
+
   if (sumEl) {
-    sumEl.innerHTML = getEnginsList().map(e => {
-      const count = activeItems.filter(i => i.engin === e).length;
-      const anom = activeAnom.filter(a => a.engin === e && a.status !== "Géré").length;
-      return `<div class="engin-line"><strong>${getEnginColorDot(e)}${escapeHtml(e)}</strong><span class="muted">${count} item(s) • ${anom ? `<span class="badge badge-bad">${anom}</span>` : `<span class="badge badge-ok">RAS</span>`}</span></div>`;
-    }).join("");
+    sumEl.innerHTML = `
+      <div class="grid-2">
+        ${overview.fleet.map(f => {
+          const presenceTxt = f.presence
+            ? `<div class="item-meta">🟢 En cours : <strong>${escapeHtml(f.presence.agent || "Agent")}</strong></div>`
+            : "";
+          const lastTxt = f.lastCheckDate
+            ? `Dernière vérif : ${formatDate(f.lastCheckDate)}${f.lastCheckAgent ? ` (${escapeHtml(f.lastCheckAgent)})` : ""}`
+            : "Aucune vérif enregistrée";
+          return `
+            <div class="item-row">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>${getEnginColorDot(f.engin)}${escapeHtml(f.engin)}</strong>
+                <span class="badge ${f.stateBadge}">${escapeHtml(f.stateLabel)} • ${f.compliancePct}%</span>
+              </div>
+              <div class="item-meta" style="margin-top:4px;">${escapeHtml(lastTxt)}</div>
+              <div class="item-meta">
+                ${f.itemsCount} item(s)
+                • ${f.overdueCount ? `<span class="badge badge-warn">${f.overdueCount} retard</span>` : `<span class="badge badge-ok">À jour</span>`}
+                ${f.openAnomCount ? `• <span class="badge badge-bad">${f.openAnomCount} anom.</span>` : ""}
+                ${f.absentCount ? `• <span class="badge badge-blue">${f.absentCount} absent(s)</span>` : ""}
+              </div>
+              ${presenceTxt}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  if (alertsEl) {
+    const rows = [];
+    overview.overdueItems.forEach(i => {
+      rows.push(`<div class="item-row"><strong>${escapeHtml(i.engin)}</strong> — ${escapeHtml(i.name)} <span class="badge badge-warn">En retard (${escapeHtml(i.freq || "")})</span></div>`);
+    });
+    overview.absentItems.forEach(i => {
+      rows.push(`<div class="item-row"><strong>${escapeHtml(i.engin)}</strong> — ${escapeHtml(i.name)} <span class="badge badge-blue">${escapeHtml(i.statut || "Absent")}</span></div>`);
+    });
+    alertsEl.innerHTML = rows.length ? rows.join("") : `<div class="empty-state"><strong>RAS — aucun point d'attention urgent</strong></div>`;
   }
 }
 
-// --- 2. Inventaire V3 (coffres, sacs, appareils, sous-parties & suppression douce) ---
+// --- 2. Inventaire V3 ---
 function toggleAddEmplacementFields() {
   const type = document.getElementById("addEmplacementType")?.value || "coffre";
   const isGrouped = type === "sac" || type === "appareil";
@@ -267,6 +333,7 @@ async function addItem() {
     deletedAt: null,
     updatedAt: now
   }));
+  logAdminEvent("INFO", "addItem", `Ajout matériel : ${name}`, { engin: document.getElementById("addEngin")?.value || "" });
   saveDB(true);
   toast("Ajouté à l'inventaire");
   renderAdminInventory();
@@ -275,9 +342,11 @@ async function addItem() {
 function deleteItem(id) {
   if (!hasAdminRole_("responsable") || !confirm("Retirer ce matériel ?")) return;
   const now = new Date().toISOString();
+  const target = db.items.find(i => i.id === id);
   db.items = db.items.map(i =>
     i.id === id ? { ...i, deleted: true, deletedAt: now, statutDate: now, updatedAt: now } : i
   );
+  logAdminEvent("WARN", "deleteItem", `Retrait matériel : ${target?.name || id}`);
   saveDB(true);
   renderAdminInventory();
 }
@@ -393,11 +462,12 @@ function saveAnomNote(id) {
 }
 
 function deleteAnomaly(id) {
-  if (!hasAdminRole_("responsable") || !confirm("Supprimer définitivement cette anomalie ?")) return;
+  if (!hasAdminRole_("superadmin") || !confirm("Supprimer définitivement cette anomalie ?")) return;
   const now = new Date().toISOString();
   db.anomalies = db.anomalies.map(a =>
     a.id === id ? { ...a, deleted: true, deletedAt: now, date: now, updatedAt: now } : a
   );
+  logAdminEvent("WARN", "deleteAnomaly", `Suppression anomalie ${id}`);
   saveDB(true);
   renderAdminAnomalies();
   renderAnomalyAlertBanner();
@@ -405,6 +475,7 @@ function deleteAnomaly(id) {
 
 function renderAdminAnomalies() {
   const canEdit = hasAdminRole_("responsable");
+  const canDelete = hasAdminRole_("superadmin");
   const filter = document.getElementById("anomFilterStatus")?.value || "ALL";
   const wrap = document.getElementById("adminAnomList");
   if (!wrap) return;
@@ -444,7 +515,7 @@ function renderAdminAnomalies() {
               <button type="button" class="btn btn-secondary btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','En cours')">En cours</button>
               <button type="button" class="btn btn-ok btn-sm" onclick="setAnomStatus('${escapeHtml(a.id)}','Géré')">Géré</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="saveAnomNote('${escapeHtml(a.id)}')">Enregistrer note</button>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="deleteAnomaly('${escapeHtml(a.id)}')">Supprimer</button>
+              ${canDelete ? `<button type="button" class="btn btn-secondary btn-sm" onclick="deleteAnomaly('${escapeHtml(a.id)}')">Supprimer</button>` : ""}
             </div>
           </div>
         ` : ""}
@@ -563,7 +634,9 @@ function renderAdminSuivi() {
 
 function buildHistoryGroups(checks) {
   const groups = new Map();
-  const sorted = [...(checks || [])].sort((a, b) => toMs(b.date) - toMs(a.date));
+  const sorted = [...(checks || [])]
+    .filter(c => c && !c.deleted)
+    .sort((a, b) => toMs(b.date) - toMs(a.date));
 
   sorted.forEach(c => {
     const ms = toMs(c.date);
@@ -594,11 +667,44 @@ function buildHistoryGroups(checks) {
   return Array.from(groups.values());
 }
 
+function deleteCheckItem(checkId) {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  if (!confirm("Supprimer ce contrôle de l'historique ?")) return;
+  const now = new Date().toISOString();
+  db.checks = (db.checks || []).map(c =>
+    String(c.id) === String(checkId) ? { ...c, deleted: true, deletedAt: now, updatedAt: now } : c
+  );
+  logAdminEvent("WARN", "deleteCheckItem", `Suppression contrôle ${checkId}`);
+  saveDB(true);
+  renderAdminHistory();
+  toast("Contrôle supprimé");
+}
+
+function deleteCheckGroup(groupKey) {
+  if (!hasAdminRole_("superadmin")) { toast("Droits Super-Admin requis"); return; }
+  const enginFilter = document.getElementById("histFilterEngin")?.value || "ALL";
+  const filtered = (db.checks || []).filter(c => enginFilter === "ALL" || c.engin === enginFilter);
+  const group = buildHistoryGroups(filtered).find(g => g.key === groupKey);
+  if (!group) return;
+  if (!confirm(`Supprimer les ${group.items.length} contrôle(s) de cette session (${group.engin}) ?`)) return;
+
+  const ids = new Set(group.items.map(c => String(c.id)));
+  const now = new Date().toISOString();
+  db.checks = (db.checks || []).map(c =>
+    ids.has(String(c.id)) ? { ...c, deleted: true, deletedAt: now, updatedAt: now } : c
+  );
+  logAdminEvent("WARN", "deleteCheckGroup", `Suppression session ${group.engin} (${ids.size} items)`);
+  saveDB(true);
+  renderAdminHistory();
+  toast("Session supprimée de l'historique");
+}
+
 function renderAdminHistory() {
+  const canDelete = hasAdminRole_("superadmin");
   const wrap = document.getElementById("adminHistList");
   if (!wrap) return;
   const enginFilter = document.getElementById("histFilterEngin")?.value || "ALL";
-  const filtered = (db.checks || []).filter(c => enginFilter === "ALL" || c.engin === enginFilter);
+  const filtered = (db.checks || []).filter(c => !c.deleted && (enginFilter === "ALL" || c.engin === enginFilter));
   const groups = buildHistoryGroups(filtered).slice(0, 40);
 
   wrap.innerHTML = groups.length ? groups.map(g => {
@@ -607,10 +713,13 @@ function renderAdminHistory() {
     const detailsHtml = g.items.map(c => {
       const stCls = String(c.status || "").toUpperCase() === "OK" ? "badge-ok" : "badge-bad";
       return `
-        <div class="item-meta" style="padding:4px 0;border-top:1px solid rgba(0,0,0,.06);">
-          <strong>${escapeHtml(c.itemName)}</strong>
-          <span class="badge ${stCls}">${escapeHtml(c.status)}</span>
-          • ${escapeHtml(c.zone || "-")} • ${formatDate(c.date)}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-top:1px solid rgba(0,0,0,.06);">
+          <div class="item-meta">
+            <strong>${escapeHtml(c.itemName)}</strong>
+            <span class="badge ${stCls}">${escapeHtml(c.status)}</span>
+            • ${escapeHtml(c.zone || "-")} • ${formatDate(c.date)}
+          </div>
+          ${canDelete ? `<button type="button" class="btn btn-secondary btn-sm" onclick="deleteCheckItem('${escapeHtml(c.id)}')">Suppr.</button>` : ""}
         </div>
       `;
     }).join("");
@@ -624,7 +733,10 @@ function renderAdminHistory() {
               <span class="badge ${badgeCls}">${escapeHtml(summary)}</span>
               <div class="item-meta">${g.items.length} contrôle(s) (${g.okCount} OK) • ${escapeHtml(g.agent)} • ${formatDate(g.date)}</div>
             </div>
-            <span class="muted" style="font-size:.85rem;">Détails</span>
+            <div class="row-actions" style="margin-top:0;">
+              ${canDelete ? `<button type="button" class="btn btn-red btn-sm" onclick="event.preventDefault();event.stopPropagation();deleteCheckGroup('${escapeHtml(g.key)}')">Supprimer session</button>` : ""}
+              <span class="muted" style="font-size:.85rem;">Détails</span>
+            </div>
           </div>
         </summary>
         <div style="margin-top:8px;">${detailsHtml}</div>
@@ -860,10 +972,16 @@ async function repairSheetsFromApp() {
       body: JSON.stringify({ action: "repairSheets", token, clientId: getClientId() })
     });
     const res = await resp.json();
-    if (!res?.ok) { toast(res?.error || "Échec réparation Sheets"); return; }
+    if (!res?.ok) {
+      logAdminEvent("ERROR", "repairSheets", res?.error || "Échec réparation Sheets");
+      toast(res?.error || "Échec réparation Sheets");
+      return;
+    }
+    logAdminEvent("INFO", "repairSheets", "Onglets et en-têtes Google Sheets vérifiés");
     toast("Onglets et en-têtes Google Sheets vérifiés");
     if (typeof syncFromCloud === "function") await syncFromCloud(true);
   } catch {
+    logAdminEvent("ERROR", "repairSheets", "Erreur réseau pendant la réparation");
     toast("Erreur réseau pendant la réparation");
   }
 }
@@ -895,17 +1013,73 @@ async function forcePushToCloud() {
     });
     const res = await resp.json();
     if (!res || !res.ok) {
+      logAdminEvent("ERROR", "forcePushToCloud", res?.error || "Échec de l'envoi forcé");
       toast(res?.error || "Échec de l'envoi forcé");
       return;
     }
     pendingQueue = [];
     saveQueue();
     setLocalSyncEpoch(res.syncEpoch || nextEpoch);
+    logAdminEvent("WARN", "forcePushToCloud", "Google Sheets remplacé par ce poste");
     toast("Google Sheets remplacé par ce poste");
     if (typeof syncFromCloud === "function") await syncFromCloud(true);
   } catch {
+    logAdminEvent("ERROR", "forcePushToCloud", "Erreur réseau pendant l'envoi");
     toast("Erreur réseau pendant l'envoi");
   }
+}
+
+// Onglet Gestion (Super-Admin)
+function renderAdminGestion() {
+  if (!hasAdminRole_("superadmin")) return;
+  const statsEl = document.getElementById("adminTechStats");
+  const logsEl = document.getElementById("adminLogsList");
+  const level = document.getElementById("logLevelFilter")?.value || "ALL";
+
+  const deletedItems = (db.items || []).filter(i => i.deleted).length;
+  const deletedChecks = (db.checks || []).filter(c => c.deleted).length;
+  const deletedAnom = (db.anomalies || []).filter(a => a.deleted).length;
+  const logs = typeof getAdminLogs === "function" ? getAdminLogs() : [];
+  const errCount = logs.filter(l => l.level === "ERROR").length;
+
+  if (statsEl) {
+    statsEl.innerHTML = `
+      <div class="stat-box"><strong>${pendingQueue.length}</strong><span>File hors-ligne</span></div>
+      <div class="stat-box"><strong>${errCount}</strong><span>Erreurs journalisées</span></div>
+      <div class="stat-box"><strong>${deletedItems + deletedChecks + deletedAnom}</strong><span>Éléments masqués</span></div>
+      <div class="stat-box"><strong>${lastSyncAt ? formatDate(lastSyncAt) : "—"}</strong><span>Dernière synchro</span></div>
+    `;
+  }
+
+  if (logsEl) {
+    const filtered = level === "ALL" ? logs : logs.filter(l => l.level === level);
+    logsEl.innerHTML = filtered.length ? filtered.map(l => {
+      const cls = l.level === "ERROR" ? "badge-bad" : l.level === "WARN" ? "badge-warn" : "badge-blue";
+      return `
+        <div class="item-row">
+          <span class="badge ${cls}">${escapeHtml(l.level)}</span>
+          <strong>${escapeHtml(l.action)}</strong>
+          <span class="item-meta">• ${formatDate(l.date)}</span>
+          <p style="margin:4px 0 0;">${escapeHtml(l.message)}</p>
+        </div>
+      `;
+    }).join("") : `<div class="empty-state"><strong>Aucun événement enregistré</strong></div>`;
+  }
+}
+
+async function retryPendingQueueNow() {
+  if (!hasAdminRole_("superadmin")) return;
+  await flushQueue();
+  await syncFromCloud(true);
+  renderAdminGestion();
+}
+
+function clearAdminLogsUI() {
+  if (!hasAdminRole_("superadmin")) return;
+  if (!confirm("Vider le journal local ?")) return;
+  clearAdminLogs();
+  renderAdminGestion();
+  toast("Journal vidé");
 }
 
 function triggerDownload_(blob, filename) {
